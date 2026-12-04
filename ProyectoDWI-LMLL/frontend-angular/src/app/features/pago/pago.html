@@ -1,0 +1,488 @@
+<div class="checkout-container">
+  <!-- Progress Stepper -->
+  <nav class="checkout-stepper" aria-label="Pasos del checkout">
+    <ol class="stepper-list">
+      <li class="stepper-item" [class.active]="currentStep() === 'datos'" [class.completed]="currentStep() !== 'datos'">
+        <span class="stepper-number">1</span>
+        <span class="stepper-label">Datos</span>
+      </li>
+      <li class="stepper-item" [class.active]="currentStep() === 'pago'" [class.completed]="currentStep() === 'confirmacion'">
+        <span class="stepper-number">2</span>
+        <span class="stepper-label">Pago</span>
+      </li>
+      <li class="stepper-item" [class.active]="currentStep() === 'confirmacion'">
+        <span class="stepper-number">3</span>
+        <span class="stepper-label">Confirmar</span>
+      </li>
+    </ol>
+    <div class="stepper-progress">
+      <div class="stepper-progress-bar" [style.width.%]="getProgressPercentage()"></div>
+    </div>
+  </nav>
+
+  <!-- Error Global -->
+  @if (error()) {
+    <div class="alert alert-danger alert-dismissible fade show" role="alert">
+      <i class="bi bi-exclamation-triangle-fill me-2"></i>
+      {{ error() }}
+      <button type="button" class="btn-close" (click)="error.set(null)"></button>
+    </div>
+  }
+
+  <!-- PASO 1: DATOS DEL CLIENTE -->
+  @if (currentStep() === 'datos') {
+    <form [formGroup]="checkoutForm" class="checkout-form" (ngSubmit)="nextStep()">
+      <div class="row g-4">
+        <!-- Columna Izquierda: Datos Personales -->
+        <div class="col-lg-7">
+          <section class="form-section">
+            <h3 class="section-title"><i class="bi bi-person-fill me-2"></i>Datos Personales</h3>
+
+            <div class="row g-3">
+              <div class="col-md-6">
+                <label for="dni" class="form-label required">DNI</label>
+                <input
+                  type="text"
+                  id="dni"
+                  formControlName="dni"
+                  class="form-control"
+                  [class.is-invalid]="isFieldInvalid('dni')"
+                  placeholder="12345678"
+                  maxlength="8"
+                  autocomplete="off"
+                >
+                @if (getFieldError('dni')) {
+                  <div class="invalid-feedback">{{ getFieldError('dni') }}</div>
+                }
+                <small class="form-text text-muted">Consultaremos automáticamente tus datos en RENIEC</small>
+              </div>
+
+              <div class="col-md-6">
+                <label for="email" class="form-label required">Email</label>
+                <input
+                  type="email"
+                  id="email"
+                  formControlName="email"
+                  class="form-control"
+                  [class.is-invalid]="isFieldInvalid('email')"
+                  placeholder="correo@ejemplo.com"
+                >
+                @if (getFieldError('email')) {
+                  <div class="invalid-feedback">{{ getFieldError('email') }}</div>
+                }
+              </div>
+
+              <div class="col-md-6">
+                <label for="nombres" class="form-label required">Nombres</label>
+                <input
+                  type="text"
+                  id="nombres"
+                  formControlName="nombres"
+                  class="form-control"
+                  [class.is-invalid]="isFieldInvalid('nombres')"
+                  placeholder="Juan Carlos"
+                >
+                @if (getFieldError('nombres')) {
+                  <div class="invalid-feedback">{{ getFieldError('nombres') }}</div>
+                }
+              </div>
+
+              <div class="col-md-6">
+                <label for="apellidos" class="form-label required">Apellidos</label>
+                <input
+                  type="text"
+                  id="apellidos"
+                  formControlName="apellidos"
+                  class="form-control"
+                  [class.is-invalid]="isFieldInvalid('apellidos')"
+                  placeholder="Pérez García"
+                >
+                @if (getFieldError('apellidos')) {
+                  <div class="invalid-feedback">{{ getFieldError('apellidos') }}</div>
+                }
+              </div>
+
+              <div class="col-md-6">
+                <label for="telefono" class="form-label required">Teléfono</label>
+                <input
+                  type="tel"
+                  id="telefono"
+                  formControlName="telefono"
+                  class="form-control"
+                  [class.is-invalid]="isFieldInvalid('telefono')"
+                  placeholder="987654321"
+                  maxlength="9"
+                >
+                @if (getFieldError('telefono')) {
+                  <div class="invalid-feedback">{{ getFieldError('telefono') }}</div>
+                }
+                <small class="form-text text-muted">Formato: 9XXXXXXXX</small>
+              </div>
+            </div>
+          </section>
+
+          <!-- Tipo de Comprobante -->
+          <section class="form-section">
+            <h3 class="section-title"><i class="bi bi-receipt-cutoff me-2"></i>Tipo de Comprobante</h3>
+            <div class="row g-3">
+              <div class="col-md-6">
+                <div class="form-check comprobante-option">
+                  <input
+                    type="radio"
+                    class="form-check-input"
+                    id="boleta"
+                    formControlName="tipoComprobante"
+                    value="BOLETA"
+                  >
+                  <label class="form-check-label w-100" for="boleta">
+                    <i class="bi bi-receipt me-2"></i>
+                    <strong>Boleta de Venta</strong>
+                    <span class="text-muted d-block small">Para personas naturales</span>
+                  </label>
+                </div>
+              </div>
+              <div class="col-md-6">
+                <div class="form-check comprobante-option">
+                  <input
+                    type="radio"
+                    class="form-check-input"
+                    id="factura"
+                    formControlName="tipoComprobante"
+                    value="FACTURA"
+                  >
+                  <label class="form-check-label w-100" for="factura">
+                    <i class="bi bi-file-earmark-text-fill me-2"></i>
+                    <strong>Factura</strong>
+                    <span class="text-muted d-block small">Para empresas (requiere RUC)</span>
+                  </label>
+                </div>
+              </div>
+            </div>
+
+            <!-- Campos Factura (condicionales) -->
+            @if (checkoutForm.get('tipoComprobante')?.value === 'FACTURA') {
+              <div class="row g-3 mt-3 factura-fields">
+                <div class="col-md-6">
+                  <label for="ruc" class="form-label required">RUC</label>
+                  <input
+                    type="text"
+                    id="ruc"
+                    formControlName="ruc"
+                    class="form-control"
+                    [class.is-invalid]="isFieldInvalid('ruc')"
+                    placeholder="20123456789"
+                    maxlength="11"
+                  >
+                  @if (getFieldError('ruc')) {
+                    <div class="invalid-feedback">{{ getFieldError('ruc') }}</div>
+                  }
+                </div>
+                <div class="col-md-6">
+                  <label for="razonSocial" class="form-label required">Razón Social</label>
+                  <input
+                    type="text"
+                    id="razonSocial"
+                    formControlName="razonSocial"
+                    class="form-control"
+                    [class.is-invalid]="isFieldInvalid('razonSocial')"
+                    placeholder="Empresa SAC"
+                  >
+                  @if (getFieldError('razonSocial')) {
+                    <div class="invalid-feedback">{{ getFieldError('razonSocial') }}</div>
+                  }
+                </div>
+              </div>
+            }
+          </section>
+        </div>
+
+        <!-- Columna Derecha: Dirección -->
+        <div class="col-lg-5">
+          <section class="form-section">
+            <h3 class="section-title"><i class="bi bi-geo-alt-fill me-2"></i>Dirección de Envío</h3>
+
+            <div class="mb-3">
+              <label for="direccion" class="form-label required">Dirección Completa</label>
+              <textarea
+                id="direccion"
+                formControlName="direccion"
+                class="form-control"
+                [class.is-invalid]="isFieldInvalid('direccion')"
+                rows="3"
+                placeholder="Av. Principal 123, Urb. Las Gardenias, Referencia: Frente al parque"
+              ></textarea>
+              @if (getFieldError('direccion')) {
+                <div class="invalid-feedback">{{ getFieldError('direccion') }}</div>
+              }
+            </div>
+
+            <div class="row g-3">
+              <div class="col-md-4">
+                <label for="departamento" class="form-label required">Departamento</label>
+                <input
+                  type="text"
+                  id="departamento"
+                  formControlName="departamento"
+                  class="form-control"
+                  [class.is-invalid]="isFieldInvalid('departamento')"
+                  placeholder="Lima"
+                >
+                @if (getFieldError('departamento')) {
+                  <div class="invalid-feedback">{{ getFieldError('departamento') }}</div>
+                }
+              </div>
+              <div class="col-md-4">
+                <label for="provincia" class="form-label required">Provincia</label>
+                <input
+                  type="text"
+                  id="provincia"
+                  formControlName="provincia"
+                  class="form-control"
+                  [class.is-invalid]="isFieldInvalid('provincia')"
+                  placeholder="Lima"
+                >
+                @if (getFieldError('provincia')) {
+                  <div class="invalid-feedback">{{ getFieldError('provincia') }}</div>
+                }
+              </div>
+              <div class="col-md-4">
+                <label for="distrito" class="form-label required">Distrito</label>
+                <input
+                  type="text"
+                  id="distrito"
+                  formControlName="distrito"
+                  class="form-control"
+                  [class.is-invalid]="isFieldInvalid('distrito')"
+                  placeholder="Miraflores"
+                >
+                @if (getFieldError('distrito')) {
+                  <div class="invalid-feedback">{{ getFieldError('distrito') }}</div>
+                }
+              </div>
+            </div>
+
+            <div class="mb-3">
+              <label for="referencia" class="form-label">Referencia (Opcional)</label>
+              <input
+                type="text"
+                id="referencia"
+                formControlName="referencia"
+                class="form-control"
+                placeholder="Frente al parque, casa azul, 2do piso"
+              >
+            </div>
+          </section>
+
+          <!-- Términos y Condiciones -->
+          <section class="form-section">
+            <div class="form-check">
+              <input
+                type="checkbox"
+                class="form-check-input"
+                id="terminos"
+                formControlName="terminos"
+                [class.is-invalid]="isFieldInvalid('terminos')"
+              >
+              <label class="form-check-label" for="terminos">
+                Acepto los <a href="/terminos" target="_blank">Términos y Condiciones</a> y la
+                <a href="/privacidad" target="_blank">Política de Privacidad</a>
+              </label>
+              @if (getFieldError('terminos')) {
+                <div class="invalid-feedback d-block">{{ getFieldError('terminos') }}</div>
+              }
+            </div>
+          </section>
+        </div>
+      </div>
+
+      <!-- Botones de navegación -->
+      <div class="checkout-actions">
+        <button type="button" class="btn btn-outline-secondary" (click)="cancelar()">
+          <i class="bi bi-x-lg me-1"></i> Cancelar
+        </button>
+        <button type="submit" class="btn btn-brand" [disabled]="!isDatosValido() || submitting()">
+          @if (submitting()) {
+            <span class="spinner-border spinner-border-sm me-2"></span>
+          }
+          Continuar al Pago <i class="bi bi-chevron-right ms-1"></i>
+        </button>
+      </div>
+    </form>
+  }
+
+  <!-- PASO 2: MÉTODO DE PAGO -->
+  @if (currentStep() === 'pago') {
+    <div class="checkout-form">
+      <div class="row g-4">
+        <div class="col-lg-7">
+          <section class="form-section">
+            <h3 class="section-title"><i class="bi bi-credit-card-fill me-2"></i>Seleccionar Método de Pago</h3>
+
+            <div class="payment-methods-grid">
+              @for (method of paymentMethods; track method.value) {
+                <button
+                  type="button"
+                  class="payment-method-card"
+                  [class.selected]="selectedPaymentMethod() === method.value"
+                  (click)="selectPaymentMethod(method.value)"
+                >
+                  <div class="method-icon">{{ method.icon }}</div>
+                  <div class="method-info">
+                    <strong>{{ method.label }}</strong>
+                    <small class="text-muted d-block">{{ method.description }}</small>
+                  </div>
+                  @if (selectedPaymentMethod() === method.value) {
+                    <i class="bi bi-check-circle-fill method-check"></i>
+                  }
+                </button>
+              }
+            </div>
+
+            <!-- Resumen de orden -->
+            <div class="order-summary mt-4">
+              <h4 class="mb-3">Resumen de tu Orden</h4>
+              @for (item of cartItems(); track item.sku || item.productoId) {
+                <div class="summary-item d-flex gap-3">
+                  <img [src]="item.imagen" [alt]="item.nombre" class="summary-img" loading="lazy">
+                  <div class="flex-grow-1">
+                    <div class="fw-medium small">{{ item.nombre }}</div>
+                    <div class="text-muted small">
+                      @if (item.talla) { Talla: {{ item.talla }} • }
+                      @if (item.color) { Color: {{ item.color }} • }
+                      Cant: {{ item.cantidad }}
+                    </div>
+                  </div>
+                  <div class="text-end">
+                    <div class="fw-medium">S/ {{ (item.precio * item.cantidad).toFixed(2) }}</div>
+                  </div>
+                </div>
+              }
+
+              <div class="summary-totals">
+                <div class="d-flex justify-content-between">
+                  <span>Subtotal</span>
+                  <span>S/ {{ subtotal().toFixed(2) }}</span>
+                </div>
+                <div class="d-flex justify-content-between">
+                  <span>IGV (18%)</span>
+                  <span>S/ {{ igv().toFixed(2) }}</span>
+                </div>
+                <div class="d-flex justify-content-between fw-bold fs-5 border-top pt-2 mt-2">
+                  <span>Total</span>
+                  <span>{{ totalFormatted() }}</span>
+                </div>
+              </div>
+            </div>
+          </section>
+        </div>
+
+        <div class="col-lg-5">
+          <aside class="checkout-sidebar">
+            <div class="sidebar-card">
+              <h4 class="sidebar-title">Detalle del Pago</h4>
+              <div class="sidebar-row">
+                <span>Método:</span>
+                <strong>{{ getPaymentMethodLabel(selectedPaymentMethod()) }}</strong>
+              </div>
+              <div class="sidebar-row">
+                <span>Total a pagar:</span>
+                <strong class="text-brand">{{ totalFormatted() }}</strong>
+              </div>
+              <hr>
+              <p class="small text-muted mb-0">
+                <i class="bi bi-shield-check me-1"></i>
+                Tu pago es procesado de forma segura. No almacenamos datos de tu tarjeta.
+              </p>
+            </div>
+          </aside>
+        </div>
+      </div>
+
+      <div class="checkout-actions">
+        <button type="button" class="btn btn-outline-secondary" (click)="prevStep()">
+          <i class="bi bi-chevron-left me-1"></i> Volver
+        </button>
+        <button type="button" class="btn btn-brand" (click)="procesarPago()" [disabled]="submitting()">
+          @if (submitting()) {
+            <span class="spinner-border spinner-border-sm me-2"></span>
+            Procesando...
+          } @else {
+            <i class="bi bi-lock-fill me-1"></i> Pagar {{ totalFormatted() }}
+          }
+        </button>
+      </div>
+    </div>
+  }
+
+  <!-- PASO 3: CONFIRMACIÓN / QR YAPE/PLIN -->
+  @if (currentStep() === 'confirmacion') {
+    @if (selectedPaymentMethod() === 'YAPE' || selectedPaymentMethod() === 'PLIN') {
+      <!-- Modal QR Yape/Plin -->
+      <div class="checkout-form">
+        @if (yapeQrData(); as qr) {
+          <div class="yape-qr-container text-center">
+            <div class="qr-header mb-4">
+              <div class="qr-icon">{{ selectedPaymentMethod() === 'YAPE' ? '📱' : '📱' }}</div>
+              <h3>Paga con {{ selectedPaymentMethod() }}</h3>
+              <p class="text-muted">Escanea el código QR desde la app</p>
+            </div>
+
+            <div class="qr-code-wrapper mb-4">
+              <img [src]="qr.qrUrl" [alt]="'QR ' + selectedPaymentMethod()" class="qr-image">
+              @if (yapePollingActive()) {
+                <div class="qr-pulse"></div>
+              }
+            </div>
+
+            <div class="qr-countdown mb-4">
+              <div class="countdown-circle">
+                <span class="countdown-time">{{ formatCountdown(yapeCountdown()) }}</span>
+              </div>
+              <p class="text-muted small mb-0">El código expira en</p>
+            </div>
+
+            <div class="qr-instructions">
+              <ol class="text-start small text-muted">
+                <li>Abre la app {{ selectedPaymentMethod() }} en tu celular</li>
+                <li>Selecciona "Pagar con QR" o "Escanear código"</li>
+                <li>Apunta la cámara a este código</li>
+                <li>Confirma el pago de {{ totalFormatted() }}</li>
+              </ol>
+            </div>
+
+            <div class="qr-actions mt-4">
+              <button type="button" class="btn btn-outline-secondary" (click)="regenerarQr()" [disabled]="submitting()">
+                <i class="bi bi-arrow-clockwise me-1"></i> Generar nuevo código
+              </button>
+              <button type="button" class="btn btn-danger" (click)="cancelar()">
+                <i class="bi bi-x-lg me-1"></i> Cancelar pago
+              </button>
+            </div>
+
+            @if (yapePollingActive()) {
+              <div class="polling-status mt-3">
+                <div class="spinner-border spinner-border-sm text-brand me-2"></div>
+                <span class="text-muted">Verificando pago automáticamente...</span>
+              </div>
+            }
+          </div>
+        } @else {
+          <div class="text-center py-5">
+            <div class="spinner-border text-brand mb-3" role="status"></div>
+            <p class="text-muted">Generando código QR...</p>
+          </div>
+        }
+      </div>
+    } @else {
+      <!-- Confirmación para PayU (ya se redirigió) -->
+      <div class="checkout-form text-center py-5">
+        <div class="confirmation-icon mb-3">
+          <i class="bi bi-credit-card-2-front-fill" style="font-size: 4rem;"></i>
+        </div>
+        <h3>Redirigiendo a PayU...</h3>
+        <p class="text-muted">Serás redirigido a la pasarela de pagos segura para completar tu compra con tarjeta.</p>
+        <p class="small text-muted">Si no eres redirigido automáticamente, <a href="#" (click)="procesarPago()">haz clic aquí</a>.</p>
+      </div>
+    }
+  }
+</div>

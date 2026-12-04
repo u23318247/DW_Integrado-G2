@@ -17,10 +17,25 @@ export interface AuthResponse {
   username: string;
   email: string;
   roles: string[];
+  avatar?: string;
 }
 
 export interface UsuarioInfo {
+  id?: number;
   nombre: string;
+  apellidos?: string;
   email: string;
+  telefono?: string;
+  direccion?: string;
+  distrito?: string;
+  provincia?: string;
+  departamento?: string;
+  dni?: string;
   roles: string[];
+  avatar?: string;
+}
+
+export interface GoogleAuthConfig {
+  enabled: boolean;
+  clientId: string;
 }

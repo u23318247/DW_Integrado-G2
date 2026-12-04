@@ -1,6 +1,7 @@
 package com.proyectomdweb.proyectomdweb.controller;
 
 import com.proyectomdweb.proyectomdweb.dtos.UsuarioRegistroDTO;
+import com.proyectomdweb.proyectomdweb.service.GoogleAuthService;
 import com.proyectomdweb.proyectomdweb.service.JwtService;
 import com.proyectomdweb.proyectomdweb.service.UsuarioService;
 
@@ -28,9 +29,11 @@ public class AuthController {
     private final UserDetailsService    userDetailsService;
     private final JwtService            jwtService;
     private final UsuarioService        usuarioService;
+    private final GoogleAuthService     googleAuthService;
 
     @GetMapping("/login")
-    public String mostrarLogin(org.springframework.security.core.Authentication auth) {
+    public String mostrarLogin(org.springframework.security.core.Authentication auth,
+                               org.springframework.ui.Model model) {
         if (auth != null && auth.isAuthenticated() && !"anonymousUser".equals(auth.getPrincipal())) {
             boolean tieneAccesoPanel = auth.getAuthorities().stream()
                     .anyMatch(rol -> rol.getAuthority().equals("ROLE_ADMIN") 
@@ -39,6 +42,8 @@ public class AuthController {
                                   || rol.getAuthority().equals("ROLE_REPARTIDOR"));
             return tieneAccesoPanel ? "redirect:/admin/dashboard" : "redirect:/";
         }
+        model.addAttribute("googleEnabled", googleAuthService.isConfigured());
+        model.addAttribute("googleClientId", googleAuthService.getClientId());
         return "login"; // vista login.html
     }
 

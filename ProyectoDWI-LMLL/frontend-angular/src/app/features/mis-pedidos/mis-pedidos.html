@@ -1,0 +1,327 @@
+<div class="mis-pedidos-container">
+  <!-- Header -->
+  <header class="page-header mb-4">
+    <div class="d-flex flex-column flex-md-row justify-content-between align-items-start align-items-md-center gap-3">
+      <div>
+        <h1 class="page-title mb-1">Mis Pedidos</h1>
+        <p class="text-muted mb-0">Historial de tus compras y estado de envíos</p>
+      </div>
+      @if (!isLoggedIn()) {
+        <div class="auth-required">
+          <i class="bi bi-box-arrow-in-right me-2"></i>
+          <span>Inicia sesión para ver tus pedidos</span>
+          <a routerLink="/auth/login" class="btn btn-brand btn-sm ms-2">Iniciar sesión</a>
+        </div>
+      }
+    </div>
+  </header>
+
+  <!-- Error Global -->
+  @if (error()) {
+    <div class="alert alert-danger alert-dismissible fade show" role="alert">
+      <i class="bi bi-exclamation-triangle-fill me-2"></i>
+      {{ error() }}
+      <button type="button" class="btn-close" (click)="error.set(null)"></button>
+    </div>
+  }
+
+  <!-- Estado Vacío -->
+  @if (isLoggedIn() && !loading() && !hasPedidos()) {
+    <div class="empty-state text-center py-5">
+      <div class="empty-icon mb-3">
+        <i class="bi bi-bag-x-fill" style="font-size: 4rem;"></i>
+      </div>
+      <h3>No tienes pedidos aún</h3>
+      <p class="text-muted mb-4">Cuando realices tu primera compra, aparecerá aquí.</p>
+      <a routerLink="/" class="btn btn-brand">
+        <i class="bi bi-bag-fill me-1"></i> Ir a comprar
+      </a>
+    </div>
+  }
+
+  <!-- Lista de Pedidos -->
+  @if (hasPedidos()) {
+    <div class="pedidos-list">
+      @for (pedido of pedidos(); track trackByPedidoId($index, pedido)) {
+        <article class="pedido-card" [class.pedido-pendiente]="pedido.estado === 'PENDIENTE'">
+          <div class="pedido-header">
+            <div class="pedido-info">
+              <div class="d-flex align-items-center gap-2 flex-wrap">
+                <span class="pedido-numero fw-bold">
+                  {{ orderService.getEstadoLabel(pedido.estado) === 'Pendiente de pago' ? 'ORD-' : '' }}
+                  {{ pedido.serieCorrelativo || 'ORD-' + pedido.id }}
+                </span>
+                <span class="badge" [class]="getEstadoBadgeClass(pedido.estado)">
+                  {{ getEstadoLabel(pedido.estado) }}
+                </span>
+              </div>
+              <div class="pedido-meta small text-muted">
+                <span><i class="bi bi-calendar3 me-1"></i>{{ formatearFechaCorta(pedido.fechaCreacion) }}</span>
+                <span class="mx-2">•</span>
+                <span><i class="bi bi-tag me-1"></i>{{ pedido.itemsCount }} art{{ pedido.itemsCount === 1 ? 'í' : 'í' }}culos</span>
+              </div>
+            </div>
+
+            <div class="pedido-total text-end">
+              <div class="fw-bold fs-5 text-brand">{{ formatearMonto(pedido.total) }}</div>
+              @if (pedido.codigoEntrega) {
+                <div class="codigo-entrega small">
+                  <i class="bi bi-qr-code me-1"></i> PIN: <strong>{{ pedido.codigoEntrega }}</strong>
+                </div>
+              }
+            </div>
+          </div>
+
+          <!-- Preview Items -->
+          <div class="pedido-items-preview">
+            @for (item of [1,2,3]; track $index) {
+              <div class="item-preview" [style.display]="pedido.primeraImagen ? 'flex' : 'none'">
+                <img [src]="getPrimeraImagen(pedido)" [alt]="'Producto'" class="item-img" loading="lazy">
+              </div>
+            }
+            <div class="item-preview item-count" [style.display]="!pedido.primeraImagen ? 'flex' : 'none'">
+              <span class="item-count-badge">{{ pedido.itemsCount }}</span>
+            </div>
+          </div>
+
+          <!-- Acciones -->
+          <div class="pedido-actions">
+            <button
+              type="button"
+              class="btn btn-outline-secondary btn-sm"
+              (click)="verDetalle(pedido)"
+            >
+              <i class="bi bi-eye me-1"></i> Ver detalle
+            </button>
+
+            @if (pedido.comprobante || estaPagado(pedido)) {
+              <div class="btn-group" role="group">
+                <button
+                  type="button"
+                  class="btn btn-outline-primary btn-sm"
+                  (click)="verComprobante(pedido.id)"
+                >
+                  <i class="bi bi-receipt-cutoff me-1"></i> Comprobante
+                </button>
+                <button
+                  type="button"
+                  class="btn btn-outline-secondary btn-sm dropdown-toggle dropdown-toggle-split"
+                  data-bs-toggle="dropdown"
+                  aria-expanded="false"
+                >
+                  <span class="visually-hidden">Más opciones</span>
+                </button>
+                <ul class="dropdown-menu dropdown-menu-end">
+                  <li><button class="dropdown-item" (click)="descargarComprobante(pedido.id)">
+                    <i class="bi bi-download me-2"></i> Descargar PDF
+                  </button></li>
+                </ul>
+              </div>
+            }
+
+            @if (puedeCancelar(pedido)) {
+              <button
+                type="button"
+                class="btn btn-outline-danger btn-sm"
+                (click)="cancelarPedido(pedido)"
+              >
+                <i class="bi bi-x-circle me-1"></i> Cancelar
+              </button>
+            }
+
+            @if (estaPagado(pedido) && ['PAGADO', 'ENVIADO'].includes(pedido.estado)) {
+              <button
+                type="button"
+                class="btn btn-outline-success btn-sm"
+                (click)="rastrearEnvio(pedido)"
+              >
+                <i class="bi bi-truck me-1"></i> Rastrear
+              </button>
+            }
+
+            @if (estaPagado(pedido)) {
+              <button
+                type="button"
+                class="btn btn-outline-info btn-sm"
+                (click)="reordenarPedido(pedido)"
+              >
+                <i class="bi bi-arrow-repeat me-1"></i> Reordenar
+              </button>
+            }
+          </div>
+        </article>
+      }
+    </div>
+
+    <!-- Cargar más / Paginación -->
+    @if (hasMorePages()) {
+      <div class="text-center mt-4">
+        <button
+          type="button"
+          class="btn btn-outline-secondary btn-lg"
+          (click)="cargarMas()"
+          [disabled]="loading()"
+        >
+          @if (loading()) {
+            <span class="spinner-border spinner-border-sm me-2"></span> Cargando...
+          } @else {
+            <i class="bi bi-chevron-down me-1"></i> Cargar más pedidos
+          }
+        </button>
+      </div>
+    }
+  }
+</div>
+
+<!-- Modal Detalle Pedido -->
+@if (showDetalleModal() && selectedPedido(); as pedido) {
+  <div class="modal fade show d-block" tabindex="-1" style="background: rgba(0,0,0,0.5);" (click)="cerrarDetalle()">
+    <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable" (click)="$event.stopPropagation()">
+      <div class="modal-content">
+        <div class="modal-header">
+          <h5 class="modal-title">
+            <i class="bi bi-receipt-cutoff me-2"></i>
+            Detalle del Pedido {{ pedido.serieCorrelativo || '#' + pedido.id }}
+          </h5>
+          <button type="button" class="btn-close" (click)="cerrarDetalle()"></button>
+        </div>
+
+        <div class="modal-body">
+          @if (loadingDetalle()) {
+            <div class="text-center py-4">
+              <div class="spinner-border text-brand"></div>
+              <p class="text-muted mt-2">Cargando detalle...</p>
+            </div>
+          } @else {
+            <div class="detalle-content">
+              <!-- Info General -->
+              <div class="row mb-4">
+                <div class="col-md-6">
+                  <h6 class="text-muted mb-2">Información del Pedido</h6>
+                  <dl class="row">
+                    <dt class="col-sm-4">Estado</dt>
+                    <dd class="col-sm-8">
+                      <span class="badge" [class]="getEstadoBadgeClass(pedido.estado)">
+                        {{ getEstadoLabel(pedido.estado) }}
+                      </span>
+                    </dd>
+                    <dt class="col-sm-4">Fecha</dt>
+                    <dd class="col-sm-8">{{ formatearFecha(pedido.fechaCreacion) }}</dd>
+                    <dt class="col-sm-4">Código Entrega</dt>
+                    <dd class="col-sm-8"><strong>{{ pedido.codigoEntrega || '—' }}</strong></dd>
+                    <dt class="col-sm-4">Método Pago</dt>
+                    <dd class="col-sm-8">{{ getMetodoPagoLabel(pedido.comprobante?.metodoPago || '') }}</dd>
+                  </dl>
+                </div>
+                <div class="col-md-6">
+                  <h6 class="text-muted mb-2">Envío</h6>
+                  <dl class="row">
+                    <dt class="col-sm-4">Dirección</dt>
+                    <dd class="col-sm-8">{{ pedido.direccionEnvio || '—' }}</dd>
+                    <dt class="col-sm-4">Teléfono</dt>
+                    <dd class="col-sm-8">{{ pedido.telefonoContacto || '—' }}</dd>
+                  </dl>
+                </div>
+              </div>
+
+              <!-- Items -->
+              <h6 class="text-muted mb-3">Productos</h6>
+              <div class="table-responsive">
+                <table class="table table-sm align-middle">
+                  <thead>
+                    <tr>
+                      <th>Producto</th>
+                      <th class="text-center">Talla</th>
+                      <th class="text-center">Color</th>
+                      <th class="text-end">Precio</th>
+                      <th class="text-center">Cant.</th>
+                      <th class="text-end">Subtotal</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    @for (item of pedido.items; track item.productoId) {
+                      <tr>
+                        <td>
+                          <div class="d-flex align-items-center gap-2">
+                            <img [src]="item.imagen" [alt]="item.nombre" class="item-thumb" loading="lazy">
+                            <span>{{ item.nombre }}</span>
+                          </div>
+                        </td>
+                        <td class="text-center">{{ item.talla || '—' }}</td>
+                        <td class="text-center">{{ item.color || '—' }}</td>
+                        <td class="text-end">{{ formatearMonto(item.precio) }}</td>
+                        <td class="text-center">{{ item.cantidad }}</td>
+                        <td class="text-end fw-medium">{{ formatearMonto(item.subtotal) }}</td>
+                      </tr>
+                    }
+                  </tbody>
+                </table>
+              </div>
+
+              <!-- Totales -->
+              <div class="detalle-totals">
+                <div class="d-flex justify-content-between">
+                  <span>Subtotal</span>
+                  <span>{{ formatearMonto(pedido.comprobante?.subtotal || pedido.total / 1.18) }}</span>
+                </div>
+                <div class="d-flex justify-content-between">
+                  <span>IGV (18%)</span>
+                  <span>{{ formatearMonto(pedido.comprobante?.igv || pedido.total * 0.18 / 1.18) }}</span>
+                </div>
+                @if (pedido.comprobante) {
+                  <div class="d-flex justify-content-between fw-bold fs-5 border-top pt-2 mt-2">
+                    <span>Total</span>
+                    <span>{{ formatearMonto(pedido.comprobante.total) }}</span>
+                  </div>
+                }
+              </div>
+
+              <!-- Historial de Estados -->
+              @if (pedido.historialEstados.length) {
+                <h6 class="text-muted mb-3 mt-4">Historial de Estados</h6>
+                <div class="timeline">
+                  @for (hist of pedido.historialEstados; track hist.fecha) {
+                    <div class="timeline-item">
+                      <div class="timeline-marker" [class.completed]="true"></div>
+                      <div class="timeline-content">
+                        <div class="fw-medium">{{ getEstadoLabel(hist.estado) }}</div>
+                        <small class="text-muted">{{ formatearFecha(hist.fecha) }}</small>
+                        @if (hist.descripcion) {
+                          <small class="text-muted d-block">{{ hist.descripcion }}</small>
+                        }
+                      </div>
+                    </div>
+                  }
+                </div>
+              }
+
+              <!-- Acciones Modal -->
+              <div class="modal-actions mt-4 pt-3 border-top">
+                <div class="d-flex gap-2 flex-wrap">
+                  @if (pedido.comprobante) {
+                    <button class="btn btn-outline-primary" (click)="verComprobante(pedido.comprobante.id); cerrarDetalle()">
+                      <i class="bi bi-receipt-cutoff me-1"></i> Ver Comprobante
+                    </button>
+                    <button class="btn btn-outline-secondary" (click)="descargarComprobante(pedido.comprobante.id); cerrarDetalle()">
+                      <i class="bi bi-download me-1"></i> Descargar PDF
+                    </button>
+                  }
+                  @if (puedeCancelar(pedido)) {
+                    <button class="btn btn-outline-danger" (click)="cancelarPedido(pedido); cerrarDetalle()">
+                      <i class="bi bi-x-circle me-1"></i> Cancelar
+                    </button>
+                  }
+                  @if (estaPagado(pedido) && ['PAGADO', 'ENVIADO'].includes(pedido.estado)) {
+                    <button class="btn btn-outline-success" (click)="rastrearEnvio(pedido); cerrarDetalle()">
+                      <i class="bi bi-truck me-1"></i> Rastrear
+                    </button>
+                  }
+                </div>
+              </div>
+            </div>
+          }
+        </div>
+      </div>
+    </div>
+  </div>
+}

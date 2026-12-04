@@ -81,7 +81,11 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
         if (path.startsWith("/css/") || path.startsWith("/js/") || path.startsWith("/img/") || path.startsWith("/angular/")) {
             return true;
         }
-        if (path.startsWith("/api/auth/")
+        if (path.equals("/api/auth/login")
+                || path.equals("/api/auth/registro")
+                || path.equals("/api/auth/google")
+                || path.equals("/api/auth/google/config")
+                || path.equals("/api/auth/logout")
                 || path.startsWith("/api/consulta/")
                 || path.startsWith("/api/tipo-cambio")
                 || path.startsWith("/api/envio/")

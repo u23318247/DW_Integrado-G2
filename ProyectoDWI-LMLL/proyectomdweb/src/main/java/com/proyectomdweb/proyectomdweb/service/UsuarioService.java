@@ -17,5 +17,8 @@ public interface UsuarioService {
     List<UsuarioDTO> obtenerTodosLosUsuarios(); // Para futuro
 
     // Metodo para Controladores Internos (Devuelve la Entidad real para enlazar bases de datos)
-    Usuario obtenerUsuarioEntidadPorEmail(String email); 
+    Usuario obtenerUsuarioEntidadPorEmail(String email);
+
+    // Autenticacion federada con Google: busca por email o crea un cliente nuevo
+    Usuario obtenerOCrearUsuarioGoogle(String email, String nombre);
 }

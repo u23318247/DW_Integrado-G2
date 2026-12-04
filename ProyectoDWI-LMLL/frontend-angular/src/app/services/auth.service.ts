@@ -1,13 +1,15 @@
-import { Injectable, computed, inject, signal } from '@angular/core';
+import { Injectable, PLATFORM_ID, computed, inject, signal } from '@angular/core';
+import { isPlatformBrowser } from '@angular/common';
 import { HttpClient } from '@angular/common/http';
 import { Observable, tap } from 'rxjs';
-import { AuthResponse, LoginRequest, RegistroRequest, UsuarioInfo } from '../models/auth.model';
+import { AuthResponse, GoogleAuthConfig, LoginRequest, RegistroRequest, UsuarioInfo } from '../models/auth.model';
 
 @Injectable({
   providedIn: 'root'
 })
 export class AuthService {
   private http = inject(HttpClient);
+  private platformId = inject(PLATFORM_ID);
   private readonly TOKEN_KEY = 'jwt_token';
   private readonly USER_KEY = 'auth_user';
 
@@ -32,21 +34,35 @@ export class AuthService {
     );
   }
 
+  obtenerConfigGoogle(): Observable<GoogleAuthConfig> {
+    return this.http.get<GoogleAuthConfig>('/api/auth/google/config');
+  }
+
+  loginConGoogle(credential: string): Observable<AuthResponse> {
+    return this.http.post<AuthResponse>('/api/auth/google', { credential }).pipe(
+      tap(res => this.guardarSesion(res))
+    );
+  }
+
   obtenerPerfil(): Observable<any> {
     return this.http.get<any>('/api/auth/me');
   }
 
   logout(): void {
-    try {
-      localStorage.removeItem(this.TOKEN_KEY);
-      localStorage.removeItem(this.USER_KEY);
-    } catch (e) {
-      console.warn(e);
+    if (isPlatformBrowser(this.platformId)) {
+      try {
+        localStorage.removeItem(this.TOKEN_KEY);
+        localStorage.removeItem(this.USER_KEY);
+      } catch (e) {
+        console.warn(e);
+      }
+      this.http.post('/api/auth/logout', {}).subscribe({ error: () => {} });
     }
     this.currentUser.set(null);
   }
 
   getToken(): string | null {
+    if (!isPlatformBrowser(this.platformId)) return null;
     try {
       return localStorage.getItem(this.TOKEN_KEY);
     } catch {
@@ -55,21 +71,26 @@ export class AuthService {
   }
 
   private guardarSesion(res: AuthResponse): void {
-    try {
-      localStorage.setItem(this.TOKEN_KEY, res.token);
-      const user: UsuarioInfo = {
-        nombre: res.username,
-        email: res.email,
-        roles: res.roles || []
-      };
-      localStorage.setItem(this.USER_KEY, JSON.stringify(user));
-      this.currentUser.set(user);
-    } catch (e) {
-      console.warn('Error guardando sesión:', e);
+    const user: UsuarioInfo = {
+      nombre: res.username,
+      email: res.email,
+      roles: res.roles || [],
+      avatar: res.avatar
+    };
+
+    if (isPlatformBrowser(this.platformId)) {
+      try {
+        localStorage.setItem(this.TOKEN_KEY, res.token);
+        localStorage.setItem(this.USER_KEY, JSON.stringify(user));
+      } catch (e) {
+        console.warn('Error guardando sesión:', e);
+      }
     }
+    this.currentUser.set(user);
   }
 
   private cargarUsuarioDeStorage(): UsuarioInfo | null {
+    if (!isPlatformBrowser(this.platformId)) return null;
     try {
       const data = localStorage.getItem(this.USER_KEY);
       if (data) {
