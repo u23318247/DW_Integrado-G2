@@ -10,6 +10,7 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import java.util.List;
+import java.util.UUID;
 import java.util.stream.Collectors;
 
 @Service
@@ -64,7 +65,30 @@ public class UsuarioServiceIm implements UsuarioService {
     @Override
     @Transactional(readOnly = true)
     public Usuario obtenerUsuarioEntidadPorEmail(String email) {
-        return usuarioRepository.findByEmail(email)
+        return usuarioRepository.findByEmailIgnoreCase(email)
                 .orElseThrow(() -> new RuntimeException("Usuario no encontrado con email: " + email));
+    }
+
+    @Override
+    @Transactional
+    public Usuario obtenerOCrearUsuarioGoogle(String email, String nombre) {
+        String emailNormalizado = email.trim().toLowerCase();
+        return usuarioRepository.findByEmailIgnoreCase(emailNormalizado)
+                .orElseGet(() -> {
+                    String baseNombre = (nombre != null && !nombre.isBlank())
+                            ? nombre.trim()
+                            : emailNormalizado.substring(0, emailNormalizado.indexOf('@'));
+                    if (baseNombre.length() > 60) {
+                        baseNombre = baseNombre.substring(0, 60);
+                    }
+
+                    Usuario nuevo = new Usuario();
+                    nuevo.setNombre(baseNombre);
+                    nuevo.setEmail(emailNormalizado);
+                    // Contraseña aleatoria fuerte para cuentas OAuth2 (el usuario inicia sesión vía Google)
+                    nuevo.setPassword(passwordEncoder.encode(UUID.randomUUID() + "-" + System.nanoTime()));
+                    nuevo.setRol("ROLE_CLIENTE");
+                    return usuarioRepository.save(nuevo);
+                });
     }
 }

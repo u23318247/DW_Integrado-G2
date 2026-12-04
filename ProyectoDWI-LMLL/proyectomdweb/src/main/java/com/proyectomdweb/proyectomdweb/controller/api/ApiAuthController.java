@@ -1,14 +1,21 @@
 package com.proyectomdweb.proyectomdweb.controller.api;
 
 import com.proyectomdweb.proyectomdweb.dtos.AuthResponse;
+import com.proyectomdweb.proyectomdweb.dtos.GoogleLoginRequest;
 import com.proyectomdweb.proyectomdweb.dtos.LoginRequest;
 import com.proyectomdweb.proyectomdweb.dtos.UsuarioDTO;
 import com.proyectomdweb.proyectomdweb.dtos.UsuarioRegistroDTO;
+import com.proyectomdweb.proyectomdweb.model.Usuario;
+import com.proyectomdweb.proyectomdweb.service.GoogleAuthService;
 import com.proyectomdweb.proyectomdweb.service.JwtService;
 import com.proyectomdweb.proyectomdweb.service.UsuarioService;
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseCookie;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.BadCredentialsException;
@@ -20,6 +27,7 @@ import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.security.core.userdetails.UserDetailsService;
 import org.springframework.web.bind.annotation.*;
 
+import java.time.Duration;
 import java.util.List;
 import java.util.Map;
 
@@ -32,6 +40,7 @@ public class ApiAuthController {
     private final UserDetailsService userDetailsService;
     private final JwtService jwtService;
     private final UsuarioService usuarioService;
+    private final GoogleAuthService googleAuthService;
 
     @PostMapping("/login")
     public ResponseEntity<?> login(@Valid @RequestBody LoginRequest request) {
@@ -101,5 +110,61 @@ public class ApiAuthController {
                 "usuario", dto,
                 "roles", roles
         ));
+    }
+
+    @GetMapping("/google/config")
+    public ResponseEntity<Map<String, Object>> obtenerConfigGoogle() {
+        return ResponseEntity.ok(Map.of(
+                "enabled", googleAuthService.isConfigured(),
+                "clientId", googleAuthService.getClientId()
+        ));
+    }
+
+    @PostMapping("/google")
+    public ResponseEntity<?> loginConGoogle(@Valid @RequestBody GoogleLoginRequest body,
+                                            HttpServletRequest request,
+                                            HttpServletResponse response) {
+        try {
+            GoogleAuthService.GoogleUserInfo googleUser = googleAuthService.verificarIdToken(body.credential());
+            Usuario usuario = usuarioService.obtenerOCrearUsuarioGoogle(googleUser.email(), googleUser.nombre());
+            String token = jwtService.generarToken(usuario);
+
+            agregarCookieJwt(request, response, token, Duration.ofMillis(jwtService.getExpirationMs()));
+
+            List<String> roles = usuario.getAuthorities().stream()
+                    .map(GrantedAuthority::getAuthority)
+                    .toList();
+
+            return ResponseEntity.ok(new AuthResponse(
+                    token,
+                    usuario.getNombre(),
+                    usuario.getEmail(),
+                    roles,
+                    googleUser.picture()
+            ));
+        } catch (IllegalStateException e) {
+            return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE)
+                    .body(Map.of("error", e.getMessage()));
+        } catch (IllegalArgumentException e) {
+            return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
+                    .body(Map.of("error", e.getMessage()));
+        }
+    }
+
+    @PostMapping("/logout")
+    public ResponseEntity<Map<String, String>> logout(HttpServletRequest request, HttpServletResponse response) {
+        agregarCookieJwt(request, response, "", Duration.ZERO);
+        return ResponseEntity.ok(Map.of("mensaje", "Sesión cerrada"));
+    }
+
+    private void agregarCookieJwt(HttpServletRequest request, HttpServletResponse response, String valor, Duration duracion) {
+        ResponseCookie cookie = ResponseCookie.from("jwt_token", valor)
+                .httpOnly(true)
+                .secure(request.isSecure())
+                .sameSite("Lax")
+                .path("/")
+                .maxAge(duracion)
+                .build();
+        response.addHeader(HttpHeaders.SET_COOKIE, cookie.toString());
     }
 }
