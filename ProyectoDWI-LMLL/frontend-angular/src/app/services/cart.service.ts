@@ -2,6 +2,7 @@ import { Injectable, computed, signal, inject, PLATFORM_ID, afterNextRender } fr
 import { isPlatformBrowser } from '@angular/common';
 import { CartItem } from '../models/cart.model';
 import { Producto, ProductoDetalle } from '../models/producto.model';
+import { PedidoItem } from '../models/payment';
 
 @Injectable({
   providedIn: 'root'
@@ -220,5 +221,40 @@ export class CartService {
     if (panel) {
       panel.style.right = abrir ? '0' : '-320px';
     }
+  }
+
+  /** Agrega items de un pedido anterior al carrito (reordenar) */
+  agregarDesdePedido(items: PedidoItem[]): void {
+    const lista = [...this.items()];
+    let agregados = 0;
+
+    items.forEach((item) => {
+      const indexExistente = lista.findIndex(
+        (i) => i.sku === item.sku || (i.productoId === item.productoId && i.talla === item.talla && i.color === item.color)
+      );
+
+      if (indexExistente >= 0) {
+        lista[indexExistente].cantidad += item.cantidad;
+      } else {
+        lista.push({
+          id: undefined,
+          productoId: item.productoId,
+          sku: item.sku,
+          nombre: item.nombre,
+          precio: item.precio,
+          cantidad: item.cantidad,
+          imagen: item.imagen,
+          talla: item.talla,
+          color: item.color,
+          marca: 'LMLL',
+          stockMaximo: 99,
+        });
+      }
+      agregados++;
+    });
+
+    this.actualizarEstado(lista);
+    this.mostrarToast(`${agregados} producto${agregados > 1 ? 's' : ''} agregado${agregados > 1 ? 's' : ''} desde tu pedido anterior`);
+    this.abrirCarrito();
   }
 }
