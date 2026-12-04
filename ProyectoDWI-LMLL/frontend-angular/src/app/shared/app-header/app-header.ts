@@ -1,4 +1,4 @@
-import { Component, inject, signal } from '@angular/core';
+import { Component, ElementRef, ViewChild, inject, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
@@ -7,6 +7,7 @@ import { CartService } from '../../services/cart.service';
 import { WishlistService } from '../../services/wishlist.service';
 import { ProductoService } from '../../services/producto.service';
 import { CatalogFilterService } from '../../services/catalog-filter.service';
+import { GoogleIdentityService } from '../../services/google-identity.service';
 import { Producto } from '../../models/producto.model';
 
 @Component({
@@ -22,7 +23,10 @@ export class AppHeader {
   public wishlistService = inject(WishlistService);
   public productoService = inject(ProductoService);
   public catalogFilter = inject(CatalogFilterService);
+  private googleIdentity = inject(GoogleIdentityService);
   private router = inject(Router);
+
+  @ViewChild('googleBtnContainer') googleBtnContainer?: ElementRef<HTMLDivElement>;
 
   // Estado del Buscador Predictivo
   public busquedaTexto = '';
@@ -31,9 +35,13 @@ export class AppHeader {
   public mostrarDropdown = false;
   public debounceTimer: any = null;
 
-  // Estado Modal Google / Auth Rápido
+  // Estado Modal Google / Menú de Usuario
   public mostrarModalGoogle = false;
-  public usuarioGoogle: { nombre: string; email: string; avatar: string } | null = null;
+  public mostrarMenuUsuario = false;
+  public googleCargando = signal(false);
+  public googleAutenticando = signal(false);
+  public googleHabilitado = signal(true);
+  public googleError = signal('');
 
   // Estado de Búsqueda Visual con IA
   public procesandoFoto = false;
@@ -84,7 +92,6 @@ export class AppHeader {
   seleccionarResultado(p: Producto): void {
     this.mostrarDropdown = false;
     this.busquedaTexto = '';
-    // Navegar al detalle del producto
     this.router.navigate(['/producto', p.id]);
   }
 
@@ -106,7 +113,6 @@ export class AppHeader {
     this.mensajeVisualIa = 'Analizando patrón, color y textura con IA...';
     this.mostrarDropdown = true;
 
-    // Simulación de análisis inteligente de prendas por visión computacional
     setTimeout(() => {
       const nombre = file.name.toLowerCase();
       let queryTerm = 'terno';
@@ -131,29 +137,80 @@ export class AppHeader {
   }
 
   // ==========================================
-  // GOOGLE IDENTITY / OAUTH2 ONE-CLICK SIGN IN
+  // GOOGLE IDENTITY SERVICES (OAUTH2 REAL)
   // ==========================================
   abrirGoogleModal(): void {
     this.mostrarModalGoogle = true;
+    this.googleError.set('');
+    this.googleCargando.set(true);
+
+    this.googleIdentity.obtenerConfig().subscribe((cfg) => {
+      if (!cfg.enabled || !cfg.clientId) {
+        this.googleHabilitado.set(false);
+        this.googleCargando.set(false);
+        return;
+      }
+
+      this.googleHabilitado.set(true);
+      setTimeout(async () => {
+        const container = this.googleBtnContainer?.nativeElement;
+        if (!container || !this.mostrarModalGoogle) {
+          this.googleCargando.set(false);
+          return;
+        }
+        await this.googleIdentity.renderButton(
+          container,
+          cfg.clientId,
+          (credential) => this.autenticarConGoogle(credential),
+          (mensajeError) => {
+            this.googleError.set(mensajeError);
+            this.googleCargando.set(false);
+          }
+        );
+        this.googleCargando.set(false);
+      }, 0);
+    });
   }
 
   cerrarGoogleModal(): void {
     this.mostrarModalGoogle = false;
+    this.googleAutenticando.set(false);
+    this.googleError.set('');
   }
 
-  simularLoginGoogle(): void {
-    this.usuarioGoogle = {
-      nombre: 'Antonela Jaimes Daza',
-      email: 'antonela.jaimes@utp.edu.pe',
-      avatar: 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=100&auto=format&fit=crop&q=80'
-    };
-    this.mostrarModalGoogle = false;
-    this.cartService.mensajeToast.set('¡Bienvenida, Antonela! Sesión iniciada con Google');
+  private autenticarConGoogle(credential: string): void {
+    this.googleAutenticando.set(true);
+    this.googleError.set('');
+
+    this.authService.loginConGoogle(credential).subscribe({
+      next: (res) => {
+        this.googleAutenticando.set(false);
+        this.mostrarModalGoogle = false;
+        const primerNombre = (res.username || 'Usuario').split(' ')[0];
+        this.cartService.mensajeToast.set(`¡Bienvenido(a), ${primerNombre}! Sesión iniciada con Google`);
+      },
+      error: (err) => {
+        this.googleAutenticando.set(false);
+        this.googleError.set(err?.error?.error || 'No se pudo iniciar sesión con Google.');
+      }
+    });
   }
 
-  cerrarSesionGoogle(): void {
-    this.usuarioGoogle = null;
-    this.cartService.mensajeToast.set('Has cerrado sesión de Google');
+  toggleMenuUsuario(): void {
+    this.mostrarMenuUsuario = !this.mostrarMenuUsuario;
+  }
+
+  cerrarMenuUsuario(): void {
+    setTimeout(() => {
+      this.mostrarMenuUsuario = false;
+    }, 180);
+  }
+
+  cerrarSesion(): void {
+    this.mostrarMenuUsuario = false;
+    this.authService.logout();
+    this.googleIdentity.disableAutoSelect();
+    this.cartService.mensajeToast.set('Has cerrado sesión');
   }
 
   navegarRastrear(): void {

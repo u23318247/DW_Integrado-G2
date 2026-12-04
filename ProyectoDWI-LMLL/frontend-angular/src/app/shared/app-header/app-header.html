@@ -88,18 +88,49 @@
         }
       </button>
 
-      <!-- Botón Google Sign-In Rápido -->
-      @if (usuarioGoogle) {
-        <div class="dropdown d-inline-block">
-          <button type="button" class="btn-user-google d-flex align-items-center gap-2" (click)="cerrarSesionGoogle()" title="Cerrar sesión de Google">
-            <img [src]="usuarioGoogle.avatar" class="rounded-circle google-avatar" alt="Avatar" />
-            <span class="d-none d-md-inline small text-white">{{ usuarioGoogle.nombre.split(' ')[0] }}</span>
+      <!-- Botón Google Sign-In / Usuario Autenticado -->
+      @if (authService.currentUser(); as user) {
+        <div class="position-relative d-inline-block">
+          <button
+            type="button"
+            class="btn btn-sm btn-outline-light d-flex align-items-center gap-2 btn-google-login"
+            (click)="toggleMenuUsuario()"
+            (blur)="cerrarMenuUsuario()"
+            [title]="user.email">
+            @if (user.avatar) {
+              <img [src]="user.avatar" class="rounded-circle google-avatar" alt="Avatar" referrerpolicy="no-referrer" />
+            } @else {
+              <i class="bi bi-person-circle text-gold fs-6"></i>
+            }
+            <span class="d-none d-md-inline small text-white">{{ user.nombre.split(' ')[0] }}</span>
+            <i class="bi bi-chevron-down small text-muted"></i>
           </button>
+
+          @if (mostrarMenuUsuario) {
+            <div class="user-dropdown-menu shadow-lg">
+              <div class="px-3 py-2 border-bottom border-secondary-subtle">
+                <div class="text-white fw-semibold small text-truncate">{{ user.nombre }}</div>
+                <div class="text-muted text-truncate" style="font-size: 0.72rem;">{{ user.email }}</div>
+              </div>
+              @if (authService.hasPanelAccess()) {
+                <a routerLink="/admin/dashboard" class="user-dropdown-item" (mousedown)="mostrarMenuUsuario = false">
+                  <i class="bi bi-person-gear text-gold me-2"></i>Panel Admin
+                </a>
+              } @else {
+                <a routerLink="/mis-pedidos" class="user-dropdown-item" (mousedown)="mostrarMenuUsuario = false">
+                  <i class="bi bi-box2-heart text-gold me-2"></i>Mis Pedidos
+                </a>
+              }
+              <button type="button" class="user-dropdown-item text-danger w-100 text-start border-0 bg-transparent" (mousedown)="cerrarSesion()">
+                <i class="bi bi-box-arrow-right me-2"></i>Cerrar Sesión
+              </button>
+            </div>
+          }
         </div>
       } @else {
-        <button type="button" class="btn btn-sm btn-outline-light d-none d-sm-inline-flex align-items-center gap-1 btn-google-login" (click)="abrirGoogleModal()" title="Iniciar con Google">
+        <button type="button" class="btn btn-sm btn-outline-light d-inline-flex align-items-center gap-1 btn-google-login" (click)="abrirGoogleModal()" title="Iniciar con Google">
           <svg width="14" height="14" viewBox="0 0 24 24"><path fill="#EA4335" d="M12 5c1.6 0 3 .6 4.1 1.6l3.1-3.1C17.3 1.7 14.8 1 12 1 7.5 1 3.7 3.6 1.9 7.3l3.7 2.9C6.5 7.4 9 5 12 5z"/><path fill="#4285F4" d="M23.5 12.3c0-.8-.1-1.6-.2-2.3H12v4.5h6.5c-.3 1.5-1.1 2.8-2.4 3.7l3.7 2.9c2.2-2 3.7-5.1 3.7-8.8z"/><path fill="#FBBC05" d="M5.6 14.8c-.2-.7-.4-1.5-.4-2.8s.2-2.1.4-2.8L1.9 6.3C.7 8.7 0 10.3 0 12s.7 3.3 1.9 5.7l3.7-2.9z"/><path fill="#34A853" d="M12 23c3.2 0 6-1.1 8-3l-3.7-2.9c-1.1.7-2.5 1.2-4.3 1.2-3 0-5.5-2-6.4-4.8L1.9 16.4C3.7 20.1 7.5 23 12 23z"/></svg>
-          <span class="small">Google</span>
+          <span class="d-none d-sm-inline small">Google</span>
         </button>
       }
 
@@ -124,18 +155,44 @@
         <svg width="40" height="40" viewBox="0 0 24 24"><path fill="#EA4335" d="M12 5c1.6 0 3 .6 4.1 1.6l3.1-3.1C17.3 1.7 14.8 1 12 1 7.5 1 3.7 3.6 1.9 7.3l3.7 2.9C6.5 7.4 9 5 12 5z"/><path fill="#4285F4" d="M23.5 12.3c0-.8-.1-1.6-.2-2.3H12v4.5h6.5c-.3 1.5-1.1 2.8-2.4 3.7l3.7 2.9c2.2-2 3.7-5.1 3.7-8.8z"/><path fill="#FBBC05" d="M5.6 14.8c-.2-.7-.4-1.5-.4-2.8s.2-2.1.4-2.8L1.9 6.3C.7 8.7 0 10.3 0 12s.7 3.3 1.9 5.7l3.7-2.9z"/><path fill="#34A853" d="M12 23c3.2 0 6-1.1 8-3l-3.7-2.9c-1.1.7-2.5 1.2-4.3 1.2-3 0-5.5-2-6.4-4.8L1.9 16.4C3.7 20.1 7.5 23 12 23z"/></svg>
       </div>
       <h4 class="text-white h5 fw-bold mb-1">Acceso con Google</h4>
-      <p class="text-muted small mb-4">Ingresa en un solo clic con tu cuenta de Google institucional o personal para sincronizar tus pedidos y favoritos.</p>
-      
-      <div class="d-flex flex-column gap-2 mb-3">
-        <button type="button" class="btn btn-light d-flex align-items-center justify-content-center gap-2 py-2 fw-semibold" (click)="simularLoginGoogle()">
-          <img src="https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=50&auto=format&fit=crop&q=80" class="rounded-circle" width="24" height="24" alt="" />
-          <span>Continuar como Antonela Jaimes</span>
+      <p class="text-muted small mb-4">Ingresa con tu cuenta de Google institucional o personal para sincronizar tus pedidos y favoritos.</p>
+
+      @if (googleError()) {
+        <div class="alert alert-danger py-2 px-3 small text-start mb-3">
+          <i class="bi bi-exclamation-triangle-fill me-1"></i>{{ googleError() }}
+        </div>
+      }
+
+      @if (googleAutenticando()) {
+        <div class="py-3 text-gold">
+          <div class="spinner-border spinner-border-sm me-2" role="status"></div>
+          <span class="small">Verificando tu cuenta de Google...</span>
+        </div>
+      } @else if (googleHabilitado()) {
+        <div class="d-flex flex-column align-items-center gap-2 mb-3">
+          @if (googleCargando()) {
+            <div class="py-2 text-muted small">
+              <div class="spinner-border spinner-border-sm me-2" role="status"></div>
+              Cargando botón de Google...
+            </div>
+          }
+          <div #googleBtnContainer class="d-flex justify-content-center w-100"></div>
+        </div>
+      } @else {
+        <div class="alert alert-warning py-2 px-3 small text-start mb-3">
+          <i class="bi bi-gear-fill me-1"></i>
+          Google Sign-In aún no está configurado en el servidor. Define la variable <code>GOOGLE_CLIENT_ID</code> para activarlo.
+        </div>
+      }
+
+      <div class="border-top border-secondary-subtle pt-3 mt-2 d-flex flex-column gap-2">
+        <a routerLink="/auth/login" class="btn btn-sm btn-outline-warning" (click)="cerrarGoogleModal()">
+          Ingresar con correo y contraseña
+        </a>
+        <button type="button" class="btn btn-sm btn-link text-muted text-decoration-none" (click)="cerrarGoogleModal()">
+          Cancelar
         </button>
       </div>
-
-      <button type="button" class="btn btn-sm btn-link text-muted text-decoration-none" (click)="cerrarGoogleModal()">
-        Cancelar
-      </button>
     </div>
   </div>
 }
