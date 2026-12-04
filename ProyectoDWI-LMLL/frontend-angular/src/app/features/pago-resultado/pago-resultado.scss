@@ -1,0 +1,204 @@
+.resultado-container {
+  max-width: 600px;
+  margin: 0 auto;
+  padding: 2rem 1rem;
+  min-height: 60vh;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+/* ==================== ICONOS ==================== */
+.error-icon {
+  color: var(--bs-danger);
+  opacity: 0.8;
+  animation: pulse 2s ease-in-out infinite;
+}
+
+.resultado-icon {
+  animation: scaleIn 0.5s ease-out;
+}
+
+@keyframes scaleIn {
+  from { transform: scale(0); opacity: 0; }
+  to { transform: scale(1); opacity: 1; }
+}
+
+@keyframes pulse {
+  0%, 100% { transform: scale(1); }
+  50% { transform: scale(1.05); }
+}
+
+/* ==================== TÍTULOS ==================== */
+.resultado-title {
+  font-weight: 700;
+  color: var(--bs-brand);
+  font-size: 2.5rem;
+  line-height: 1.2;
+}
+
+.resultado-message {
+  font-size: 1.1rem;
+  line-height: 1.6;
+}
+
+/* ==================== CARD RESULTADO ==================== */
+.resultado-card {
+  background: var(--bs-card-bg);
+  border: 1px solid var(--bs-border-color);
+  border-radius: var(--bs-border-radius-xl);
+  padding: 2.5rem;
+  width: 100%;
+  box-shadow: var(--bs-box-shadow);
+  animation: slideUp 0.4s ease-out;
+}
+
+@keyframes slideUp {
+  from { opacity: 0; transform: translateY(20px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+/* ==================== DETALLES ==================== */
+.order-details {
+  .detail-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+    gap: 1.25rem;
+    margin-bottom: 1.5rem;
+  }
+
+  .detail-item {
+    background: rgba(var(--bs-brand-rgb), 0.03);
+    border: 1px solid var(--bs-border-color);
+    border-radius: var(--bs-border-radius-lg);
+    padding: 1rem 1.25rem;
+
+    label {
+      display: block;
+      font-size: 0.75rem;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--bs-secondary-color);
+      margin-bottom: 0.35rem;
+    }
+
+    strong {
+      font-size: 1rem;
+      color: var(--bs-body-color);
+      display: block;
+    }
+
+    small {
+      margin-top: 0.25rem;
+    }
+  }
+}
+
+/* ==================== ACCIONES ==================== */
+.resultado-actions {
+  display: flex;
+  gap: 1rem;
+  justify-content: center;
+  flex-wrap: wrap;
+
+  .btn {
+    min-width: 180px;
+  }
+}
+
+.secondary-actions {
+  display: flex;
+  gap: 1.5rem;
+  justify-content: center;
+  flex-wrap: wrap;
+  width: 100%;
+
+  .btn-link {
+    color: var(--bs-secondary-color);
+    font-weight: 500;
+    padding: 0.5rem 1rem;
+
+    &:hover {
+      color: var(--bs-brand);
+      text-decoration: underline;
+    }
+  }
+}
+
+/* ==================== ALERTAS PERSONALIZADAS ==================== */
+.alert {
+  border-radius: var(--bs-border-radius-lg);
+  border: none;
+
+  &.alert-info {
+    background: linear-gradient(135deg, rgba(var(--bs-info-rgb), 0.15), rgba(var(--bs-brand-rgb), 0.1));
+    color: var(--bs-info-text);
+  }
+
+  &.alert-warning {
+    background: linear-gradient(135deg, rgba(var(--bs-warning-rgb), 0.15), rgba(var(--bs-orange-rgb), 0.1));
+    color: var(--bs-warning-text);
+  }
+
+  .alert-link {
+    font-weight: 600;
+    text-decoration: underline;
+  }
+}
+
+/* ==================== BADGES ==================== */
+.badge {
+  font-weight: 500;
+  letter-spacing: 0.02em;
+}
+
+/* ==================== RESPONSIVE ==================== */
+@media (max-width: 576px) {
+  .resultado-container {
+    padding: 1rem;
+  }
+
+  .resultado-card {
+    padding: 1.5rem;
+  }
+
+  .resultado-title {
+    font-size: 1.75rem;
+  }
+
+  .order-details .detail-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .resultado-actions {
+    flex-direction: column;
+    align-items: stretch;
+
+    .btn {
+      width: 100%;
+    }
+  }
+}
+
+/* ==================== ANIMACIONES DE ENTRADA ==================== */
+.resultado-card,
+.order-details .detail-item,
+.resultado-actions .btn {
+  animation: fadeInUp 0.4s ease-out backwards;
+}
+
+.order-details .detail-item:nth-child(1) { animation-delay: 0.1s; }
+.order-details .detail-item:nth-child(2) { animation-delay: 0.15s; }
+.order-details .detail-item:nth-child(3) { animation-delay: 0.2s; }
+.order-details .detail-item:nth-child(4) { animation-delay: 0.25s; }
+.order-details .detail-item:nth-child(5) { animation-delay: 0.3s; }
+.order-details .detail-item:nth-child(6) { animation-delay: 0.35s; }
+
+.resultado-actions .btn:nth-child(1) { animation-delay: 0.5s; }
+.resultado-actions .btn:nth-child(2) { animation-delay: 0.55s; }
+
+@keyframes fadeInUp {
+  from { opacity: 0; transform: translateY(15px); }
+  to { opacity: 1; transform: translateY(0); }
+}
