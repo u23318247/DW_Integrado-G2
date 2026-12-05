@@ -5,7 +5,9 @@ import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.core.annotation.Order;
+import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Component;
 import org.springframework.web.filter.OncePerRequestFilter;
 
@@ -15,27 +17,39 @@ import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 
 /**
- * Filtro de Seguridad para Rate Limiting (Token Bucket por IP)
- * Limita peticiones excesivas a endpoints críticos (/api/reniec, /api/auth, /api/pagos)
+ * Límite de peticiones por IP (token bucket) en los endpoints sensibles a fuerza bruta o abuso:
+ * login, registro, login con Google, confirmación de compra y consultas DNI/RUC.
+ * No limita /api/auth/me ni el catálogo, que la SPA consulta en cada navegación.
+ * Al superar el límite responde 429 con el formato de error uniforme.
+ * Límite configurable: app.rate-limit.peticiones-por-minuto (por defecto 25).
  */
 @Component
 @Order(1)
 @Slf4j
 public class RateLimitingFilter extends OncePerRequestFilter {
 
-    private static final int MAX_TOKENS = 25;
-    private static final long REFILL_MILLIS = 60_000L;
+    private static final long VENTANA_MILLIS = 60_000L;
 
-    private static class TokenBucket {
-        private double tokens = MAX_TOKENS;
+    private final int maxPeticiones;
+    private final JsonErrorWriter jsonErrorWriter;
+    private final Map<String, TokenBucket> buckets = new ConcurrentHashMap<>();
+
+    public RateLimitingFilter(@Value("${app.rate-limit.peticiones-por-minuto:25}") int maxPeticiones,
+                              JsonErrorWriter jsonErrorWriter) {
+        this.maxPeticiones = maxPeticiones;
+        this.jsonErrorWriter = jsonErrorWriter;
+    }
+
+    private final class TokenBucket {
+        private double tokens = maxPeticiones;
         private long lastRefillMs = Instant.now().toEpochMilli();
 
         synchronized boolean tryConsume() {
             long now = Instant.now().toEpochMilli();
             long elapsed = now - lastRefillMs;
             if (elapsed > 0) {
-                double refill = (elapsed / (double) REFILL_MILLIS) * MAX_TOKENS;
-                tokens = Math.min(MAX_TOKENS, tokens + refill);
+                double refill = (elapsed / (double) VENTANA_MILLIS) * maxPeticiones;
+                tokens = Math.min(maxPeticiones, tokens + refill);
                 lastRefillMs = now;
             }
             if (tokens >= 1.0) {
@@ -46,34 +60,31 @@ public class RateLimitingFilter extends OncePerRequestFilter {
         }
     }
 
-    private final Map<String, TokenBucket> buckets = new ConcurrentHashMap<>();
+    @Override
+    protected boolean shouldNotFilter(HttpServletRequest request) {
+        String path = request.getRequestURI();
+        boolean esPost = "POST".equalsIgnoreCase(request.getMethod());
+        boolean sensible = (esPost && (path.equals("/api/auth/login")
+                        || path.equals("/api/auth/registro")
+                        || path.equals("/api/auth/google")
+                        || path.equals("/api/checkout")))
+                || path.startsWith("/api/consulta/");
+        return !sensible;
+    }
 
     @Override
     protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain filterChain)
             throws ServletException, IOException {
 
-        String path = request.getRequestURI();
+        String clientIp = getClientIP(request);
+        TokenBucket bucket = buckets.computeIfAbsent(clientIp, k -> new TokenBucket());
 
-        if (path.startsWith("/api/reniec") || path.startsWith("/api/auth") || path.startsWith("/api/pagos")) {
-            String clientIp = getClientIP(request);
-            TokenBucket bucket = buckets.computeIfAbsent(clientIp, k -> new TokenBucket());
-
-            if (!bucket.tryConsume()) {
-                log.warn("[RATE-LIMIT] IP {} excedió el límite de peticiones en {}", clientIp, path);
-                response.setStatus(429);
-                response.setContentType("application/json;charset=UTF-8");
-                response.getWriter().write("""
-                    {
-                        "status": 429,
-                        "error": "Too Many Requests",
-                        "mensaje": "Límite de solicitudes superado por seguridad (Anti-DDoS). Espere 1 minuto antes de reintentar.",
-                        "ip": "%s"
-                    }
-                """.formatted(clientIp));
-                return;
-            }
+        if (!bucket.tryConsume()) {
+            log.warn("[RATE-LIMIT] IP {} excedió el límite de peticiones en {}", clientIp, request.getRequestURI());
+            jsonErrorWriter.escribir(request, response, HttpStatus.TOO_MANY_REQUESTS,
+                    "Superaste el límite de " + maxPeticiones + " solicitudes por minuto. Espera un momento y reintenta.");
+            return;
         }
-
         filterChain.doFilter(request, response);
     }
 

@@ -1,49 +1,46 @@
-# ============================================================
-#  iniciar.ps1  –  Compila Angular + levanta Spring Boot
-#  Todo integrado en un solo link (http://localhost:8080)
+﻿# ============================================================
+#  iniciar.ps1 - Compila el frontend Angular, lo copia dentro
+#  de Spring Boot y levanta la tienda en http://localhost:8080
+#  (úsalo cuando hayas cambiado algo del frontend; si no,
+#   basta con ejecutar_proyecto.bat)
 # ============================================================
 $ErrorActionPreference = "Stop"
 
-# Configurar Java 17
-if (Test-Path "C:\Program Files\Java\jdk-17") {
-    $env:JAVA_HOME = "C:\Program Files\Java\jdk-17"
-} elseif (Test-Path "C:\Program Files\Eclipse Adoptium\jdk-17.0.20.101-hotspot") {
-    $env:JAVA_HOME = "C:\Program Files\Eclipse Adoptium\jdk-17.0.20.101-hotspot"
-}
+$ROOT     = Join-Path $PSScriptRoot "ProyectoDWI-LMLL"
+$BACKEND  = Join-Path $ROOT "proyectomdweb"
+$FRONTEND = Join-Path $ROOT "frontend-angular"
 
-if (Test-Path "$PSScriptRoot\ProyectoDWI-LMLL") {
-    $ROOT = "$PSScriptRoot\ProyectoDWI-LMLL"
-} else {
-    $ROOT = "$PSScriptRoot\MDWeb-Proyecto--main"
+# --- Java: usa JAVA_HOME si es válido; si no, busca un JDK 17 o superior ---
+if (-not ($env:JAVA_HOME -and (Test-Path (Join-Path $env:JAVA_HOME "bin\java.exe")))) {
+    $jdk = Get-ChildItem "C:\Program Files\Java\jdk-*", "C:\Program Files\Eclipse Adoptium\jdk-*", "C:\Program Files\Microsoft\jdk-*" -Directory -ErrorAction SilentlyContinue |
+        Where-Object { Test-Path (Join-Path $_.FullName "bin\java.exe") } |
+        Select-Object -Last 1
+    if (-not $jdk) { throw "No se encontró Java. Instala un JDK 17 o superior." }
+    $env:JAVA_HOME = $jdk.FullName
 }
-$BACKEND  = "$ROOT\proyectomdweb"
-$FRONTEND = "$ROOT\frontend-angular"
+Write-Host "Java: $env:JAVA_HOME"
+
+# --- PostgreSQL: la base LLAMABD debe existir ---
+if (-not $env:DB_PASSWORD) {
+    $env:DB_PASSWORD = Read-Host "Contraseña de PostgreSQL (usuario postgres)"
+}
 
 Write-Host ""
 Write-Host "==========================================================" -ForegroundColor Cyan
-Write-Host "  1. Compilando Frontend Angular hacia Spring Boot..." -ForegroundColor Yellow
+Write-Host "  1. Compilando el frontend Angular hacia Spring Boot..." -ForegroundColor Yellow
 Write-Host "==========================================================" -ForegroundColor Cyan
 Set-Location $FRONTEND
-npm run build
-
-# Copiar bundle de Angular a los recursos estáticos del backend
-$DIST_BROWSER = "$FRONTEND\dist\frontend-angular\browser"
-$STATIC_ANGULAR = "$BACKEND\src\main\resources\static\angular"
-if (Test-Path $DIST_BROWSER) {
-    Copy-Item "$DIST_BROWSER\*" $STATIC_ANGULAR -Force -Recurse
-} elseif (Test-Path "$FRONTEND\dist\frontend-angular") {
-    Copy-Item "$FRONTEND\dist\frontend-angular\*" $STATIC_ANGULAR -Force -Recurse
-}
-
+if (-not (Test-Path "node_modules")) { npm ci }
+# Compila y copia el resultado a proyectomdweb/src/main/resources/static/angular
+npm run build:spring
 
 Write-Host ""
 Write-Host "==========================================================" -ForegroundColor Cyan
-Write-Host "  2. Levantando Sistema Unificado (Spring Boot + PostgreSQL)" -ForegroundColor Green
+Write-Host "  2. Levantando la tienda (Spring Boot + PostgreSQL)" -ForegroundColor Green
 Write-Host "==========================================================" -ForegroundColor Cyan
-Write-Host "  Accede desde un solo link en tu navegador:" -ForegroundColor White
-Write-Host "   -> Inicio:            http://localhost:8080" -ForegroundColor Yellow
-Write-Host "   -> Catálogo Angular:  http://localhost:8080/productos" -ForegroundColor Yellow
-Write-Host "   -> Standalone Angular: http://localhost:8080/angular" -ForegroundColor Yellow
+Write-Host "   -> Tienda:  http://localhost:8080" -ForegroundColor Yellow
+Write-Host "   -> Panel:   http://localhost:8080/admin" -ForegroundColor Yellow
+Write-Host "   (Ctrl + C para detener)" -ForegroundColor Gray
 Write-Host "==========================================================" -ForegroundColor Cyan
 
 Set-Location $BACKEND

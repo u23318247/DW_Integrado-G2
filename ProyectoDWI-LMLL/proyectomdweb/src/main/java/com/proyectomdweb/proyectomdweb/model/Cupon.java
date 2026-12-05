@@ -2,6 +2,7 @@ package com.proyectomdweb.proyectomdweb.model;
 
 import jakarta.persistence.*;
 import lombok.*;
+import org.hibernate.annotations.ColumnDefault;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 
@@ -36,6 +37,8 @@ public class Cupon {
     @Column(name = "usos_maximos")
     private Integer usosMaximos;
 
+    @ColumnDefault("0")
     @Column(name = "usos_actuales")
-    private Integer usosActuales;
+    @Builder.Default
+    private Integer usosActuales = 0;
 }

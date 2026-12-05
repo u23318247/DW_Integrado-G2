@@ -30,6 +30,8 @@ public class ProductoServiceIm implements ProductoService {
     private final ProductoMapper            productoMapper; 
     private final CategoriaRepository       categoriaRepository;
     private final ProductoDetalleRepository  productoDetalleRepository;
+
+    private static final String IMAGEN_POR_DEFECTO = "/img/logo.png";
     
     @Override
     @Transactional(readOnly = true)
@@ -73,6 +75,14 @@ public class ProductoServiceIm implements ProductoService {
         } else {
             throw new IllegalArgumentException("Debe seleccionar una categoría.");
         }
+        // Sin imagen se usa el logo de la tienda (la columna imagen_url es obligatoria)
+        if (productoDto.imagenUrl() == null || productoDto.imagenUrl().isBlank()) {
+            productoDto = new ProductoDTO(productoDto.id(), productoDto.nombre(), productoDto.genero(),
+                    IMAGEN_POR_DEFECTO, productoDto.precioBase(), productoDto.disponibilidad(),
+                    productoDto.categoriaId(), productoDto.categoriaNombre(), productoDto.tallas(),
+                    productoDto.colores(), productoDto.variantes());
+        }
+        final ProductoDTO datos = productoDto;
         Producto productoGuardado;
 
         // 3. Lógica de Creacion y Actualización
@@ -82,13 +92,21 @@ public class ProductoServiceIm implements ProductoService {
             productoGuardado = productoRepository.save(nuevoProducto);
         } else {
             // Si es ACTUALIZACIÓN: Busca la entidad real en la BD
-            Producto existente = productoRepository.findById(productoDto.id())
-                    .orElseThrow(() -> new RuntimeException("Producto no encontrado con id: " + productoDto.id()));
+            Producto existente = productoRepository.findById(datos.id())
+                    .orElseThrow(() -> new RecursoNoEncontradoException("Producto no encontrado con id: " + datos.id()));
 
             // Actualiza los datos de la entidad con la información fresca del DTO
             existente.setNombre(productoDto.nombre());
             existente.setGenero(productoDto.genero());
             existente.setImagenUrl(productoDto.imagenUrl());
+            // Cada variante guarda su propio precio base (precio de venta = base + adicional):
+            // si cambia el precio del producto, sus variantes lo siguen y conservan su recargo.
+            if (existente.getPrecioBase() == null
+                    || existente.getPrecioBase().compareTo(productoDto.precioBase()) != 0) {
+                if (existente.getVariantes() != null) {
+                    existente.getVariantes().forEach(v -> v.setPrecioBase(datos.precioBase()));
+                }
+            }
             existente.setPrecioBase(productoDto.precioBase());
             existente.setDisponibilidad(productoDto.disponibilidad());
             existente.setCategoria(categoria);

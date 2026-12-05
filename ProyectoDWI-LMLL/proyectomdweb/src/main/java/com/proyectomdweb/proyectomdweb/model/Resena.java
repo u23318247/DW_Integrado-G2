@@ -10,19 +10,23 @@ import java.time.LocalDateTime;
 @Builder
 @NoArgsConstructor
 @AllArgsConstructor
-@Table(name = "resenas")
+@Table(name = "resenas", indexes = {
+    @Index(name = "idx_resenas_producto", columnList = "producto_id")
+})
 public class Resena {
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
+    // FK a productos(id) con ON DELETE CASCADE: la crea AjustesEsquemaInicializador
     @Column(name = "producto_id", nullable = false)
     private Long productoId;
 
     @Column(nullable = false, length = 80)
     private String autor;
 
+    // De 1 a 5 estrellas (CHECK en la BD: AjustesEsquemaInicializador)
     @Column(nullable = false)
     private Integer calificacion;
 

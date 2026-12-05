@@ -1,5 +1,6 @@
 package com.proyectomdweb.proyectomdweb.controller.api;
 
+import com.proyectomdweb.proyectomdweb.exception.ApiException;
 import com.proyectomdweb.proyectomdweb.model.Usuario;
 import com.proyectomdweb.proyectomdweb.repository.UsuarioRepository;
 import lombok.RequiredArgsConstructor;
@@ -95,13 +96,11 @@ public class ConsultaDniController {
     @GetMapping("/dni/{dni}")
     public ResponseEntity<Map<String, Object>> consultarDni(@PathVariable String dni) {
         Map<String, Object> respuesta = new HashMap<>();
-        String dniLimpio = (dni != null) ? dni.trim().replaceAll("\\\\D", "") : "";
+        String dniLimpio = (dni != null) ? dni.trim().replaceAll("\\D", "") : "";
         log.info(">>> Consulta DNI recibida en servidor: [{}]", dniLimpio);
 
         if (dniLimpio.length() != 8) {
-            respuesta.put("encontrado", false);
-            respuesta.put("mensaje", "El DNI debe contener exactamente 8 dígitos.");
-            return ResponseEntity.badRequest().body(respuesta);
+            throw ApiException.solicitudInvalida("El DNI debe contener exactamente 8 dígitos.");
         }
 
         // 1. Verificación en padrón conocido (por ejemplo, el DNI de Antonela Jaimes u otros del equipo)
@@ -339,9 +338,7 @@ public class ConsultaDniController {
         log.info(">>> Consulta RUC recibida en servidor: [{}]", rucLimpio);
 
         if (rucLimpio.length() != 11) {
-            respuesta.put("encontrado", false);
-            respuesta.put("mensaje", "El RUC debe contener exactamente 11 dígitos.");
-            return ResponseEntity.badRequest().body(respuesta);
+            throw ApiException.solicitudInvalida("El RUC debe contener exactamente 11 dígitos.");
         }
 
         if (RUCS_CONOCIDOS.containsKey(rucLimpio)) {

@@ -1,0 +1,147 @@
+<header class="adm-page-header">
+  <div>
+    <h1 class="adm-page-header__title">Stock por variante</h1>
+    <p class="adm-page-header__meta">
+      {{ items().length }} variantes{{ hayFiltros() ? ' con estos filtros' : '' }} · {{ criticas() }} con {{ umbral() }} unidades o menos
+    </p>
+  </div>
+  <div class="adm-page-header__actions">
+    <button type="button" class="lm-btn lm-btn--outline lm-btn--sm" (click)="cargar()" [disabled]="cargando()">
+      <i class="bi bi-arrow-clockwise" aria-hidden="true"></i> Actualizar
+    </button>
+  </div>
+</header>
+
+@if (!puedeReabastecer) {
+  <div class="lm-alert mb-4" role="note">
+    <i class="bi bi-info-circle" aria-hidden="true"></i>
+    <span>Consulta de stock. La reposición la registra Almacén o Administración.</span>
+  </div>
+}
+
+<section class="adm-panel" aria-label="Inventario">
+  <form class="adm-toolbar" role="search" (submit)="$event.preventDefault()">
+    <label class="adm-field adm-toolbar__grow">
+      <span>Buscar</span>
+      <span class="lm-input-icon">
+        <i class="bi bi-search" aria-hidden="true"></i>
+        <input class="lm-input" type="search" [value]="q()" (input)="buscar($any($event.target).value)"
+               placeholder="SKU, producto, color o talla exacta" aria-label="Buscar en el inventario" />
+      </span>
+    </label>
+    <label class="adm-field inv-umbral">
+      <span>Stock bajo si ≤</span>
+      <input class="lm-input" type="number" min="0" max="10000" step="1" [value]="umbral()" (change)="cambiarUmbral($any($event.target).value)" />
+    </label>
+    <label class="lm-check inv-check">
+      <input type="checkbox" [checked]="soloCriticos()" (change)="cambiarCriticos($any($event.target).checked)" />
+      Solo stock bajo
+    </label>
+  </form>
+
+  @if (error(); as mensaje) {
+    <div class="lm-alert lm-alert--danger m-3" role="alert">
+      <i class="bi bi-exclamation-circle" aria-hidden="true"></i>
+      <span class="flex-grow-1">{{ mensaje }}</span>
+      <button type="button" class="lm-btn lm-btn--link" (click)="cargar()">Reintentar</button>
+    </div>
+  } @else {
+    <div class="adm-table-wrap" [attr.aria-busy]="cargando()">
+      <table class="adm-table adm-table--cards">
+        <caption class="lm-visually-hidden">Variantes ordenadas de menor a mayor stock</caption>
+        <thead>
+          <tr>
+            <th scope="col">Variante</th>
+            <th scope="col">Talla</th>
+            <th scope="col">Color</th>
+            <th scope="col">Marca</th>
+            <th scope="col" class="num">Precio</th>
+            <th scope="col" class="num">Stock</th>
+            @if (puedeReabastecer) { <th scope="col" class="acciones"><span class="lm-visually-hidden">Acciones</span></th> }
+          </tr>
+        </thead>
+        <tbody>
+          @if (cargando() && !items().length) {
+            @for (i of [1, 2, 3, 4, 5]; track i) {
+              <tr><td [attr.colspan]="puedeReabastecer ? 7 : 6"><span class="lm-skeleton lm-skeleton--text" style="width: 75%"></span></td></tr>
+            }
+          }
+          @for (v of visibles(); track v.detalleId) {
+            <tr [attr.data-sku]="v.sku">
+              <td class="adm-cell-main">
+                <span>
+                  @if (puedeVerProducto && v.productoId) {
+                    <a class="inv-producto" [routerLink]="['/admin/productos', v.productoId]">{{ v.producto }}</a>
+                  } @else {
+                    {{ v.producto }}
+                  }
+                  <span class="adm-sub adm-code">{{ v.sku }}</span>
+                </span>
+              </td>
+              <td data-label="Talla">{{ v.talla }}</td>
+              <td data-label="Color">{{ v.color }}</td>
+              <td data-label="Marca">{{ v.marca }}</td>
+              <td data-label="Precio" class="num">{{ v.precio | currency: 'PEN' : 'S/ ' }}</td>
+              <td data-label="Stock" class="num">
+                @if (v.stock === 0) {
+                  <span class="lm-badge lm-badge--danger">Agotado</span>
+                } @else if (v.stock <= umbral()) {
+                  <span class="lm-badge lm-badge--warning">{{ v.stock }} u.</span>
+                } @else {
+                  {{ v.stock }}
+                }
+              </td>
+              @if (puedeReabastecer) {
+                <td class="acciones">
+                  <button type="button" class="lm-btn lm-btn--outline lm-btn--sm" (click)="abrir(v)" [attr.aria-label]="'Reabastecer ' + v.sku">
+                    <i class="bi bi-plus-lg" aria-hidden="true"></i> Reabastecer
+                  </button>
+                </td>
+              }
+            </tr>
+          } @empty {
+            @if (!cargando()) {
+              <tr>
+                <td [attr.colspan]="puedeReabastecer ? 7 : 6" class="adm-table-empty">
+                  {{ soloCriticos() ? 'No hay variantes con stock bajo. ¡Todo en orden!' : 'No hay variantes con estos filtros.' }}
+                </td>
+              </tr>
+            }
+          }
+        </tbody>
+      </table>
+    </div>
+    @if (items().length > tamanio) {
+      <footer class="adm-table-foot">
+        <span>Mostrando {{ rango() }}</span>
+        <app-pagination [pagina]="pagina() + 1" [totalPaginas]="totalPaginas()" (cambiar)="pagina.set($event - 1)" />
+      </footer>
+    }
+  }
+</section>
+
+@if (aReabastecer(); as v) {
+  <app-confirmar-dialogo
+    titulo="Reabastecer variante"
+    [mensaje]="v.producto + ' · ' + v.talla + ' · ' + v.color + ' (' + v.sku + '). Stock actual: ' + v.stock + ' unidades.'"
+    textoConfirmar="Registrar ingreso"
+    [peligro]="false"
+    [procesando]="guardando()"
+    (confirmar)="reabastecer()"
+    (cancelar)="aReabastecer.set(null)"
+  >
+    <form class="inv-form" [formGroup]="form" (submit)="$event.preventDefault(); reabastecer()">
+      <label class="adm-field">
+        <span>Unidades que ingresan (1 a 10000) *</span>
+        <input class="lm-input" type="number" min="1" max="10000" step="1" formControlName="cantidad" data-autofocus />
+      </label>
+      <label class="adm-field">
+        <span>Proveedor (opcional)</span>
+        <input class="lm-input" formControlName="proveedor" maxlength="80" placeholder="Ej.: Gamarra" />
+      </label>
+      @if (form.invalid && form.touched) {
+        <p class="lm-error" role="alert">Ingresa una cantidad entera entre 1 y 10000.</p>
+      }
+    </form>
+  </app-confirmar-dialogo>
+}

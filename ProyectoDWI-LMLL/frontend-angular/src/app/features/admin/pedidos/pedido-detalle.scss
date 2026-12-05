@@ -1,0 +1,226 @@
+@use 'styles/mixins' as mx;
+
+:host {
+  display: block;
+}
+
+.pd-cargando {
+  display: flex;
+  align-items: center;
+  gap: var(--lm-space-2);
+  padding: var(--lm-space-7) 0;
+  color: var(--lm-text-muted);
+}
+
+.pd-titulo-codigo {
+  font-size: 0.8em;
+}
+
+// ---------- Estado ----------
+.pd-estado {
+  margin-bottom: var(--lm-space-4);
+
+  &__desc {
+    margin: var(--lm-space-3) 0 0;
+    color: var(--lm-text-muted);
+    font-size: var(--lm-text-sm);
+  }
+
+  &__acciones {
+    display: flex;
+    justify-content: flex-start;
+    margin-top: var(--lm-space-3);
+  }
+}
+
+.pd-pasos {
+  display: flex;
+  gap: var(--lm-space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.pd-paso {
+  position: relative;
+  display: flex;
+  flex: 1 1 0;
+  align-items: center;
+  gap: var(--lm-space-2);
+  min-width: 0;
+  color: var(--lm-text-muted);
+  font-size: var(--lm-text-sm);
+
+  // Línea que une un paso con el siguiente.
+  &:not(:last-child)::after {
+    content: '';
+    flex: 1 1 auto;
+    height: 2px;
+    min-width: 12px;
+    border-radius: 2px;
+    background: var(--lm-border);
+  }
+
+  &__punto {
+    display: grid;
+    flex-shrink: 0;
+    place-items: center;
+    width: 26px;
+    height: 26px;
+    border: 2px solid var(--lm-border-strong);
+    border-radius: 50%;
+    background: var(--lm-bg);
+    font-size: 0.8rem;
+  }
+
+  &__titulo {
+    white-space: nowrap;
+  }
+
+  &.is-done {
+    color: var(--lm-text);
+
+    .pd-paso__punto {
+      border-color: var(--lm-success);
+      background: var(--lm-success);
+      color: var(--lm-bg);
+    }
+
+    &::after {
+      background: var(--lm-success);
+    }
+  }
+
+  &.is-actual {
+    font-weight: 600;
+  }
+
+  &.is-cancelado .pd-paso__punto {
+    border-color: var(--lm-danger);
+    background: var(--lm-danger);
+    color: var(--lm-bg);
+  }
+
+  @include mx.down(sm) {
+    &__titulo {
+      font-size: var(--lm-text-xs);
+      white-space: normal;
+    }
+  }
+}
+
+// ---------- Prendas y totales ----------
+.pd-grid {
+  display: grid;
+  gap: var(--lm-space-4);
+  align-items: start;
+
+  @include mx.up(lg) {
+    grid-template-columns: minmax(0, 1fr) 340px;
+  }
+
+  .adm-panel + .adm-panel {
+    margin-top: 0;
+  }
+}
+
+.pd-lateral {
+  display: grid;
+  gap: var(--lm-space-4);
+}
+
+.pd-items {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.pd-item {
+  display: grid;
+  grid-template-columns: 40px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--lm-space-1) var(--lm-space-3);
+  padding: var(--lm-space-3) var(--lm-space-4);
+  border-bottom: 1px solid var(--lm-border);
+  font-size: var(--lm-text-sm);
+
+  .adm-thumb {
+    grid-row: span 2;
+  }
+
+  &__info {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+  }
+
+  &__nombre {
+    font-weight: 500;
+  }
+
+  &__cant {
+    color: var(--lm-text-muted);
+    font-variant-numeric: tabular-nums;
+    text-align: right;
+    white-space: nowrap;
+  }
+
+  &__total {
+    grid-column: 3;
+    font-variant-numeric: tabular-nums;
+    text-align: right;
+  }
+
+  @include mx.up(md) {
+    grid-template-columns: 40px minmax(0, 1fr) auto 110px;
+
+    .adm-thumb {
+      grid-row: auto;
+    }
+
+    &__total {
+      grid-column: auto;
+    }
+  }
+}
+
+.pd-totales {
+  display: grid;
+  gap: var(--lm-space-1);
+  margin: 0;
+  padding: var(--lm-space-3) var(--lm-space-4) var(--lm-space-4);
+  font-size: var(--lm-text-sm);
+
+  > div {
+    display: flex;
+    justify-content: space-between;
+    gap: var(--lm-space-3);
+  }
+
+  dt {
+    color: var(--lm-text-muted);
+    font-weight: 400;
+  }
+
+  dd {
+    margin: 0;
+    font-variant-numeric: tabular-nums;
+  }
+
+  &__sub {
+    font-size: var(--lm-text-xs);
+  }
+
+  &__total {
+    margin-top: var(--lm-space-2);
+    padding-top: var(--lm-space-2);
+    border-top: 1px solid var(--lm-border);
+    font-size: var(--lm-text-base);
+    font-weight: 600;
+
+    dt {
+      color: var(--lm-text);
+      font-weight: 600;
+    }
+  }
+}

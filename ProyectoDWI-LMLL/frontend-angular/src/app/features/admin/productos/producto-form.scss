@@ -1,0 +1,145 @@
+@use 'styles/mixins' as mx;
+
+:host {
+  display: block;
+}
+
+.pf-grid {
+  display: grid;
+  gap: var(--lm-space-4);
+  align-items: start;
+
+  @include mx.up(lg) {
+    grid-template-columns: minmax(0, 1fr) 280px;
+  }
+}
+
+.pf-money {
+  position: relative;
+
+  > span {
+    position: absolute;
+    top: 50%;
+    left: 0.85rem;
+    transform: translateY(-50%);
+    color: var(--lm-text-muted);
+    font-size: var(--lm-text-sm);
+    pointer-events: none;
+  }
+
+  > .lm-input {
+    padding-left: 2.2rem;
+  }
+}
+
+.pf-switch {
+  min-height: 40px;
+}
+
+.pf-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--lm-space-2);
+}
+
+// ---------- Vista previa ----------
+.pf-preview {
+  @include mx.up(lg) {
+    position: sticky;
+    top: calc(60px + var(--lm-space-4));
+  }
+
+  &__media {
+    position: relative;
+    aspect-ratio: 3 / 4;
+    overflow: hidden;
+    border-radius: var(--lm-radius-sm);
+    background: var(--lm-surface-2);
+
+    img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+    }
+  }
+
+  &__badge {
+    position: absolute;
+    top: var(--lm-space-2);
+    left: var(--lm-space-2);
+  }
+
+  &__meta {
+    margin: var(--lm-space-3) 0 0;
+    color: var(--lm-text-muted);
+    @include mx.label-caps(0.625rem);
+  }
+
+  &__name {
+    margin: var(--lm-space-1) 0 0;
+    font-weight: 500;
+  }
+
+  &__price {
+    margin: 2px 0 0;
+    font-weight: 600;
+  }
+}
+
+// ---------- Variantes ----------
+.pf-variantes {
+  margin-top: var(--lm-space-4);
+}
+
+.pf-stock--cero {
+  color: var(--lm-danger);
+  font-weight: 700;
+}
+
+.pf-stock--bajo {
+  color: var(--lm-warning);
+  font-weight: 600;
+}
+
+.pf-nueva {
+  padding: var(--lm-space-4);
+  border-top: 1px solid var(--lm-border);
+  background: var(--lm-surface);
+  border-radius: 0 0 var(--lm-radius-md) var(--lm-radius-md);
+
+  &__title {
+    margin: 0 0 var(--lm-space-3);
+    font-family: var(--lm-font-body);
+    @include mx.label-caps(var(--lm-text-xs));
+  }
+
+  &__grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--lm-space-3);
+    align-items: end;
+
+    @include mx.up(md) {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+
+    @include mx.up(xl) {
+      grid-template-columns: 0.8fr 1fr 0.8fr 0.8fr 1fr 1fr auto;
+    }
+  }
+
+  &__submit {
+    grid-column: 1 / -1;
+    min-height: 40px;
+
+    @include mx.up(xl) {
+      grid-column: auto;
+    }
+  }
+
+  &__errores {
+    display: grid;
+    gap: 2px;
+    margin: var(--lm-space-2) 0;
+  }
+}

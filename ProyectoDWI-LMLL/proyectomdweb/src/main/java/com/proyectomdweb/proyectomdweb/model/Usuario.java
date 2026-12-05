@@ -2,6 +2,8 @@ package com.proyectomdweb.proyectomdweb.model;
 
 import jakarta.persistence.*;
 import lombok.Data;
+import org.hibernate.annotations.ColumnDefault;
+import org.hibernate.annotations.CreationTimestamp;
 import org.springframework.security.core.GrantedAuthority;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.core.userdetails.UserDetails;
@@ -12,7 +14,10 @@ import java.util.List;
 
 @Data
 @Entity
-@Table(name = "usuarios")
+@Table(name = "usuarios", indexes = {
+    // Autocompletado de datos por DNI (RENIEC) y búsqueda de clientes
+    @Index(name = "idx_usuarios_dni", columnList = "dni")
+})
 public class Usuario implements UserDetails {
 
     @Id
@@ -31,17 +36,23 @@ public class Usuario implements UserDetails {
     @Column(length = 20)
     private String dni;
 
-    @Column(length = 12)
+    // 20 caracteres: admite formatos como "+51 987 654 321"
+    @Column(length = 20)
     private String telefono;
 
     @Column(columnDefinition = "TEXT")
     private String direccion;
 
-    @Column(name = "fecha_registro", insertable = false, updatable = false)
+    // Antes era insertable = false y la columna no tenía DEFAULT: siempre quedaba en NULL
+    @CreationTimestamp
+    @ColumnDefault("CURRENT_TIMESTAMP")
+    @Column(name = "fecha_registro", updatable = false)
     private LocalDateTime fechaRegistro;
 
-    @Column(length = 20)
-    private String rol; // 'ROLE_ADMIN', 'ROLE_VENDEDOR', 'ROLE_CLIENTE'
+    // Valores: ROLE_CLIENTE, ROLE_VENDEDOR, ROLE_ADMIN, ROLE_ALMACENERO, ROLE_REPARTIDOR (ver enum Rol)
+    @ColumnDefault("'ROLE_CLIENTE'")
+    @Column(nullable = false, length = 20)
+    private String rol = Rol.ROLE_CLIENTE.name();
 
     //*-- MÉTODOS OBLIGATORIOS DE USERDETAILS (Spring Security) --*//
 

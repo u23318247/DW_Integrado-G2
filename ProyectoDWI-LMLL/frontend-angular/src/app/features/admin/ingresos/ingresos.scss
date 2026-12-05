@@ -1,0 +1,228 @@
+@use 'styles/mixins' as mx;
+
+:host {
+  display: block;
+  // Una sola serie: el rojo de la marca. Contraste de la barra ≥ 3:1 sobre el fondo en ambos temas.
+  --ing-serie: var(--lm-brand);
+}
+
+.ing-seg {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--lm-space-1);
+}
+
+.ing-titulo {
+  margin: 0 0 var(--lm-space-4);
+  font-size: var(--lm-text-xl);
+}
+
+// ---------- Indicadores ----------
+.ing-kpis {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--lm-space-3);
+  margin-bottom: var(--lm-space-5);
+
+  @include mx.up(md) {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
+.ing-kpi {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: var(--lm-space-3);
+  border-radius: var(--lm-radius-sm);
+  background: var(--lm-surface);
+
+  &__label {
+    color: var(--lm-text-muted);
+    @include mx.label-caps(0.625rem);
+  }
+
+  &__valor {
+    font-size: var(--lm-text-lg);
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+  }
+
+  &--principal &__valor {
+    font-size: var(--lm-text-xl);
+  }
+}
+
+// ---------- Gráfico ----------
+.ing-chart {
+  --ing-eje: 64px;
+  @include mx.transition(opacity);
+
+  &.is-cargando {
+    opacity: 0.5;
+  }
+
+  &__plot {
+    position: relative;
+    height: 260px;
+    margin-left: var(--ing-eje);
+
+    @include mx.up(md) {
+      height: 300px;
+    }
+  }
+
+  &__grid {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+  }
+
+  &__line {
+    position: absolute;
+    right: 0;
+    left: 0;
+    border-top: 1px solid var(--lm-border);
+
+    span {
+      position: absolute;
+      right: calc(100% + 8px);
+      transform: translateY(-50%);
+      color: var(--lm-text-muted);
+      font-size: var(--lm-text-2xs);
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+    }
+  }
+
+  &__bars {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    align-items: stretch;
+    gap: 2px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  &__col {
+    position: relative;
+    flex: 1 1 0;
+    min-width: 0;
+  }
+
+  // Zona de hover/foco: toda la columna (más grande que la barra).
+  &__hit {
+    display: flex;
+    align-items: flex-end;
+    justify-content: center;
+    width: 100%;
+    height: 100%;
+    padding: 0;
+    border: 0;
+    border-radius: var(--lm-radius-xs);
+    background: transparent;
+    cursor: default;
+
+    &.is-activa,
+    &:focus-visible {
+      background: var(--lm-surface-2);
+    }
+  }
+
+  &__fill {
+    display: block;
+    width: 100%;
+    max-width: 44px;
+    min-height: 2px;
+    border-radius: 4px 4px 0 0;
+    background: var(--ing-serie);
+
+    &.is-cero {
+      min-height: 0;
+    }
+  }
+
+  &__tip {
+    position: absolute;
+    bottom: calc(100% - 4px);
+    left: 50%;
+    z-index: 2;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    padding: var(--lm-space-2) var(--lm-space-3);
+    border-radius: var(--lm-radius-sm);
+    background: var(--lm-surface-inverse);
+    color: var(--lm-text-inverse);
+    box-shadow: var(--lm-shadow-md);
+    font-size: var(--lm-text-xs);
+    white-space: nowrap;
+    transform: translate(-50%, 0);
+    pointer-events: none;
+
+    &.is-derecha {
+      left: auto;
+      right: 0;
+      transform: none;
+    }
+
+    strong {
+      font-size: var(--lm-text-sm);
+      font-variant-numeric: tabular-nums;
+    }
+  }
+
+  &__tip-label {
+    opacity: 0.85;
+  }
+
+  &__x {
+    display: flex;
+    gap: 2px;
+    margin: var(--lm-space-2) 0 0 var(--ing-eje);
+    padding: 0;
+    color: var(--lm-text-muted);
+    font-size: var(--lm-text-2xs);
+    list-style: none;
+
+    li {
+      flex: 1 1 0;
+      min-width: 0;
+      overflow: hidden;
+      text-align: center;
+      white-space: nowrap;
+    }
+
+    .is-secundaria {
+      @include mx.down(lg) {
+        visibility: hidden;
+      }
+    }
+  }
+}
+
+// ---------- Tabla ----------
+.ing-tabla {
+  margin-top: var(--lm-space-5);
+  border: 1px solid var(--lm-border);
+  border-radius: var(--lm-radius-sm);
+
+  summary {
+    padding: var(--lm-space-3) var(--lm-space-4);
+    font-size: var(--lm-text-sm);
+    font-weight: 600;
+    cursor: pointer;
+  }
+
+  .adm-table-wrap {
+    max-height: 360px;
+    overflow-y: auto;
+    border-top: 1px solid var(--lm-border);
+  }
+
+  &__total td {
+    font-weight: 700;
+  }
+}

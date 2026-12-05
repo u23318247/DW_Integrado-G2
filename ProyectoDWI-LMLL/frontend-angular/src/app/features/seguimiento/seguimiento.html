@@ -1,0 +1,83 @@
+<div class="container lm-track">
+  <header class="lm-page-header">
+    <nav aria-label="Ruta de navegación">
+      <ol class="lm-breadcrumb">
+        <li><a routerLink="/">Inicio</a></li>
+        <li aria-current="page">Rastrear pedido</li>
+      </ol>
+    </nav>
+    <h1 class="lm-page-header__title">Rastrear pedido</h1>
+    <p class="lm-page-header__meta">Ingresa tu código LMLL-XXXXXXXX para ver en qué va tu compra. No necesitas iniciar sesión.</p>
+  </header>
+
+  <div class="row g-4">
+    <div class="col-lg-7">
+      <form class="lm-card" role="search" (submit)="buscar($event)" novalidate aria-label="Buscar pedido por código">
+        <div class="lm-field">
+          <label class="lm-label" for="codigo-seguimiento">Código de seguimiento</label>
+          <div class="lm-input-group">
+            <input class="lm-input lm-track__input" id="codigo-seguimiento" [value]="codigo()" (input)="alEscribir($event)"
+                   placeholder="LMLL-7K3F9Q2M" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="20"
+                   [attr.aria-invalid]="errorCampo() ? true : null" aria-describedby="codigo-ayuda codigo-error" />
+            <button type="submit" class="lm-btn lm-btn--primary" [disabled]="buscando()">
+              @if (buscando()) { <span class="lm-spinner" aria-hidden="true"></span> } @else { <i class="bi bi-search" aria-hidden="true"></i> }
+              Rastrear
+            </button>
+          </div>
+          <p class="lm-help" id="codigo-ayuda">Lo encuentras en tu comprobante, en el correo de compra o en Mis pedidos.</p>
+          @if (errorCampo()) { <p class="lm-error" id="codigo-error" role="alert">{{ errorCampo() }}</p> }
+        </div>
+      </form>
+
+      <div aria-live="polite">
+        @if (buscando()) {
+          <div class="lm-card lm-track__result" aria-busy="true">
+            <span class="lm-skeleton lm-skeleton--text" style="width: 45%"></span>
+            <span class="lm-skeleton lm-skeleton--text" style="width: 80%; margin-top: 12px"></span>
+            <span class="lm-skeleton lm-skeleton--text" style="width: 60%; margin-top: 12px"></span>
+          </div>
+        } @else if (resultado(); as r) {
+          <section class="lm-card lm-track__result" aria-labelledby="titulo-seguimiento" data-testid="resultado-seguimiento">
+            <div class="lm-track__head">
+              <div>
+                <span class="lm-eyebrow">Pedido</span>
+                <h2 id="titulo-seguimiento" class="lm-track__code">{{ r.codigoSeguimiento }}</h2>
+              </div>
+              <span [class]="claseEstado(r.estado)">{{ etiquetaEstado(r.estado) }}</span>
+            </div>
+            <p class="lm-track__status">{{ r.estadoDescripcion }}</p>
+            <p class="lm-track__message">{{ r.mensaje }}</p>
+            <app-order-timeline [pasos]="r.pasos" horizontal />
+            <dl class="lm-track__data">
+              <div><dt>Fecha de compra</dt><dd>{{ r.fechaCompra | fechaLmll }}</dd></div>
+              <div><dt>Cliente</dt><dd>{{ r.cliente }}</dd></div>
+            </dl>
+          </section>
+        } @else if (noEncontrado()) {
+          <div class="lm-alert lm-alert--warning lm-track__result" role="alert">
+            <i class="bi bi-search" aria-hidden="true"></i>
+            <div>{{ noEncontrado() }}</div>
+          </div>
+        }
+      </div>
+    </div>
+
+    <aside class="col-lg-5">
+      <div class="lm-card lm-card--surface lm-track__help">
+        <h2 class="lm-card__title">¿Cómo funciona?</h2>
+        <ol>
+          <li><strong>Pago confirmado:</strong> alistamos tus prendas (sale a reparto en 24 a 48 horas).</li>
+          <li><strong>En camino:</strong> el repartidor ya tiene tu pedido.</li>
+          <li><strong>Entregado:</strong> al recibirlo, díctale tu PIN de entrega al repartidor.</li>
+        </ol>
+        <p class="lm-help">Por tu seguridad aquí no mostramos dirección, teléfono, montos ni el PIN.</p>
+        @if (auth.isLoggedIn()) {
+          <a routerLink="/mis-pedidos" class="lm-btn lm-btn--dark lm-btn--sm">Ver Mis pedidos</a>
+        } @else {
+          <a routerLink="/auth/login" [queryParams]="{ volver: '/mis-pedidos' }" class="lm-btn lm-btn--dark lm-btn--sm">Ingresar para ver mis pedidos</a>
+        }
+        <p class="lm-help mt-3">¿Un problema con tu pedido? Usa el <a class="lm-link" routerLink="/reclamaciones">Libro de reclamaciones</a>.</p>
+      </div>
+    </aside>
+  </div>
+</div>

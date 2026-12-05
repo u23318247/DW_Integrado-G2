@@ -1,0 +1,251 @@
+<a class="adm-back" routerLink="/admin/productos"><i class="bi bi-arrow-left" aria-hidden="true"></i> Productos</a>
+
+<header class="adm-page-header">
+  <div>
+    <h1 class="adm-page-header__title">{{ esNuevo ? 'Nuevo producto' : (producto()?.nombre ?? 'Editar producto') }}</h1>
+    <p class="adm-page-header__meta">
+      @if (esNuevo) {
+        Completa los datos y guarda; luego agregas sus tallas y colores.
+      } @else if (producto(); as p) {
+        ID {{ p.id }} · {{ p.categoriaNombre }} · {{ variantes().length }} variantes · {{ stockTotal() }} unidades
+      }
+    </p>
+  </div>
+  @if (producto(); as p) {
+    <div class="adm-page-header__actions">
+      <a class="lm-btn lm-btn--outline lm-btn--sm" [routerLink]="['/producto', p.id]" target="_blank" rel="noopener">
+        <i class="bi bi-box-arrow-up-right" aria-hidden="true"></i> Ver en la tienda
+      </a>
+    </div>
+  }
+</header>
+
+@if (errorCarga(); as m) {
+  <div class="lm-alert lm-alert--danger mb-4" role="alert">
+    <i class="bi bi-exclamation-circle" aria-hidden="true"></i>
+    <span class="flex-grow-1">{{ m }}</span>
+    <button type="button" class="lm-btn lm-btn--link" (click)="cargar()">Reintentar</button>
+  </div>
+}
+
+@if (recienCreado && !variantes().length && !cargando()) {
+  <div class="lm-alert lm-alert--warning mb-4" role="status">
+    <i class="bi bi-info-circle" aria-hidden="true"></i>
+    <span>Producto creado. Agrega al menos una variante (talla, color y stock) para que se pueda vender.</span>
+  </div>
+}
+
+<div class="pf-grid">
+  <form id="form-producto" class="adm-panel" [formGroup]="form" (ngSubmit)="guardar()" novalidate [attr.aria-busy]="cargando()">
+    <header class="adm-panel__header">
+      <h2 class="adm-panel__title">Datos del producto</h2>
+      @if (form.dirty && !esNuevo) {
+        <span class="lm-badge lm-badge--warning">Cambios sin guardar</span>
+      }
+    </header>
+    <div class="adm-panel__body">
+      <div class="row g-3">
+        <div class="col-12 lm-field mb-0">
+          <label class="lm-label" for="pf-nombre">Nombre *</label>
+          <input id="pf-nombre" class="lm-input" formControlName="nombre" maxlength="120" autocomplete="off"
+                 placeholder="Ej.: Polera Oversize Andes" aria-describedby="pf-nombre-e" />
+          @if (mensaje(form.controls.nombre, 'Nombre'); as m) { <p class="lm-error" id="pf-nombre-e" role="alert">{{ m }}</p> }
+        </div>
+
+        <div class="col-sm-6 lm-field mb-0">
+          <label class="lm-label" for="pf-categoria">Categoría *</label>
+          <select id="pf-categoria" class="lm-select" formControlName="categoriaId" aria-describedby="pf-categoria-e">
+            <option [ngValue]="null" disabled>Elige una categoría</option>
+            @for (c of categorias(); track c.id) {
+              <option [ngValue]="c.id">{{ c.nombre }}</option>
+            }
+          </select>
+          @if (mensaje(form.controls.categoriaId, 'Categoría'); as m) { <p class="lm-error" id="pf-categoria-e" role="alert">{{ m }}</p> }
+        </div>
+
+        <div class="col-sm-6 lm-field mb-0">
+          <label class="lm-label" for="pf-genero">Género *</label>
+          <select id="pf-genero" class="lm-select" formControlName="genero" aria-describedby="pf-genero-e">
+            <option value="" disabled>Elige el género</option>
+            @for (g of generos; track g) {
+              <option [value]="g">{{ g }}</option>
+            }
+          </select>
+          @if (mensaje(form.controls.genero, 'Género'); as m) { <p class="lm-error" id="pf-genero-e" role="alert">{{ m }}</p> }
+        </div>
+
+        <div class="col-sm-6 lm-field mb-0">
+          <label class="lm-label" for="pf-precio">Precio base (S/, IGV incluido) *</label>
+          <div class="pf-money">
+            <span aria-hidden="true">S/</span>
+            <input id="pf-precio" class="lm-input" type="number" inputmode="decimal" min="0.01" max="99999.99" step="0.01"
+                   formControlName="precioBase" placeholder="0.00" aria-describedby="pf-precio-e" />
+          </div>
+          @if (mensaje(form.controls.precioBase, 'Precio'); as m) { <p class="lm-error" id="pf-precio-e" role="alert">{{ m }}</p> }
+        </div>
+
+        <div class="col-sm-6 lm-field mb-0">
+          <span class="lm-label">Disponibilidad</span>
+          <label class="adm-switch pf-switch">
+            <input type="checkbox" role="switch" formControlName="disponibilidad" />
+            <span>{{ form.controls.disponibilidad.value ? 'Activo: se muestra en la tienda' : 'Desactivado: oculto en la tienda' }}</span>
+          </label>
+        </div>
+
+        <div class="col-12 lm-field mb-0">
+          <label class="lm-label" for="pf-imagen">Imagen (URL)</label>
+          <input id="pf-imagen" class="lm-input" type="url" formControlName="imagenUrl" maxlength="255" autocomplete="off"
+                 placeholder="https://… o /img/productos/foto.jpg" aria-describedby="pf-imagen-ayuda pf-imagen-e" />
+          <p class="lm-help" id="pf-imagen-ayuda">Si la dejas vacía se usa el logo de la tienda. Foto vertical (3:4) recomendada.</p>
+          @if (mensaje(form.controls.imagenUrl, 'Imagen'); as m) { <p class="lm-error" id="pf-imagen-e" role="alert">{{ m }}</p> }
+        </div>
+
+        <div class="col-12 lm-field mb-0">
+          <label class="lm-label" for="pf-descripcion">Descripción</label>
+          <textarea id="pf-descripcion" class="lm-textarea" formControlName="descripcion" maxlength="255" rows="3"
+                    placeholder="Material, calce y detalles de la prenda" aria-describedby="pf-descripcion-ayuda pf-descripcion-e"></textarea>
+          <p class="lm-help" id="pf-descripcion-ayuda">
+            {{ form.controls.descripcion.value.length }}/255 · Se guarda en las variantes que agregues (la ficha la muestra por talla y color).
+          </p>
+          @if (mensaje(form.controls.descripcion, 'Descripción'); as m) { <p class="lm-error" id="pf-descripcion-e" role="alert">{{ m }}</p> }
+        </div>
+      </div>
+    </div>
+    <footer class="adm-panel__footer pf-actions">
+      <a routerLink="/admin/productos" class="lm-btn lm-btn--ghost lm-btn--sm">Cancelar</a>
+      <button type="submit" class="lm-btn lm-btn--primary lm-btn--sm" [disabled]="guardando() || cargando()">
+        @if (guardando()) { <span class="lm-spinner" aria-hidden="true"></span> }
+        {{ esNuevo ? 'Crear producto' : 'Guardar cambios' }}
+      </button>
+    </footer>
+  </form>
+
+  <aside class="adm-panel pf-preview" aria-label="Vista previa en la tienda">
+    <header class="adm-panel__header"><h2 class="adm-panel__title">Vista previa</h2></header>
+    <div class="adm-panel__body">
+      <div class="pf-preview__media">
+        <img [src]="vista().imagen" appImgFallback [alt]="'Foto de ' + vista().nombre" width="300" height="400" />
+        @if (!vista().disponible) { <span class="lm-badge lm-badge--dark pf-preview__badge">Oculto</span> }
+      </div>
+      <p class="pf-preview__meta">{{ vista().detalle }}</p>
+      <p class="pf-preview__name">{{ vista().nombre }}</p>
+      <p class="pf-preview__price">{{ vista().precio | currency: 'PEN' : 'S/ ' }}</p>
+    </div>
+  </aside>
+</div>
+
+@if (!esNuevo && producto()) {
+  <section class="adm-panel pf-variantes" id="variantes" aria-labelledby="pf-variantes-t">
+    <header class="adm-panel__header">
+      <h2 class="adm-panel__title" id="pf-variantes-t">Variantes · talla y color</h2>
+      <span class="adm-sub">{{ variantes().length }} variantes · {{ stockTotal() }} unidades</span>
+    </header>
+
+    <div class="adm-table-wrap">
+      <table class="adm-table adm-table--cards">
+        <caption class="lm-visually-hidden">Variantes del producto</caption>
+        <thead>
+          <tr>
+            <th scope="col">SKU</th>
+            <th scope="col">Talla</th>
+            <th scope="col">Color</th>
+            <th scope="col">Marca</th>
+            <th scope="col" class="num">Stock</th>
+            <th scope="col" class="num">Recargo</th>
+            <th scope="col" class="num">Precio final</th>
+            @if (puedeReabastecer) { <th scope="col" class="acciones"><span class="lm-visually-hidden">Acciones</span></th> }
+          </tr>
+        </thead>
+        <tbody>
+          @for (v of variantes(); track v.id) {
+            <tr>
+              <td class="adm-cell-main"><span class="adm-code">{{ v.sku }}</span></td>
+              <td data-label="Talla">{{ v.talla }}</td>
+              <td data-label="Color">{{ v.color }}</td>
+              <td data-label="Marca">{{ v.marca }}</td>
+              <td data-label="Stock" class="num">
+                <span [class.pf-stock--cero]="v.stock === 0" [class.pf-stock--bajo]="v.stock > 0 && v.stock <= 25">{{ v.stock }}</span>
+              </td>
+              <td data-label="Recargo" class="num">{{ v.precioAdicional ? (v.precioAdicional | currency: 'PEN' : 'S/ ') : '—' }}</td>
+              <td data-label="Precio final" class="num">{{ v.precioTotal | currency: 'PEN' : 'S/ ' }}</td>
+              @if (puedeReabastecer) {
+                <td class="acciones">
+                  <button type="button" class="lm-btn lm-btn--outline lm-btn--sm" (click)="abrirReabastecer(v)"
+                          [attr.aria-label]="'Reabastecer ' + v.sku">
+                    <i class="bi bi-plus-lg" aria-hidden="true"></i> Stock
+                  </button>
+                </td>
+              }
+            </tr>
+          } @empty {
+            <tr><td [attr.colspan]="puedeReabastecer ? 8 : 7" class="adm-table-empty">Este producto aún no tiene variantes: agrega la primera abajo.</td></tr>
+          }
+        </tbody>
+      </table>
+    </div>
+
+    <form id="form-variante" class="pf-nueva" [formGroup]="formVariante" (ngSubmit)="agregarVariante()" novalidate
+          aria-labelledby="pf-nueva-t">
+      <h3 class="pf-nueva__title" id="pf-nueva-t">Agregar variante</h3>
+      <div class="pf-nueva__grid">
+        <label class="adm-field">
+          <span>Talla *</span>
+          <input #campoTalla class="lm-input" formControlName="talla" maxlength="20" placeholder="M" autocomplete="off" />
+        </label>
+        <label class="adm-field">
+          <span>Color *</span>
+          <input class="lm-input" formControlName="color" maxlength="30" placeholder="Negro" autocomplete="off" />
+        </label>
+        <label class="adm-field">
+          <span>Stock *</span>
+          <input class="lm-input" type="number" inputmode="numeric" min="0" max="100000" step="1" formControlName="stock" placeholder="0" />
+        </label>
+        <label class="adm-field">
+          <span>Recargo S/</span>
+          <input class="lm-input" type="number" inputmode="decimal" min="0" step="0.01" formControlName="precioAdicional" />
+        </label>
+        <label class="adm-field">
+          <span>SKU (opcional)</span>
+          <input class="lm-input" formControlName="sku" maxlength="20" placeholder="Se genera solo" autocomplete="off" />
+        </label>
+        <label class="adm-field">
+          <span>Marca (opcional)</span>
+          <input class="lm-input" formControlName="marca" maxlength="40" placeholder="LMLL" autocomplete="off" />
+        </label>
+        <button type="submit" class="lm-btn lm-btn--dark lm-btn--sm pf-nueva__submit" [disabled]="agregando()">
+          @if (agregando()) { <span class="lm-spinner" aria-hidden="true"></span> } Agregar
+        </button>
+      </div>
+      <div class="pf-nueva__errores" aria-live="polite">
+        @for (c of [
+          { ctrl: formVariante.controls.talla, et: 'Talla' },
+          { ctrl: formVariante.controls.color, et: 'Color' },
+          { ctrl: formVariante.controls.stock, et: 'Stock' },
+          { ctrl: formVariante.controls.precioAdicional, et: 'Recargo' },
+          { ctrl: formVariante.controls.sku, et: 'SKU' },
+          { ctrl: formVariante.controls.marca, et: 'Marca' }
+        ]; track c.et) {
+          @if (mensaje(c.ctrl, c.et); as m) { <p class="lm-error">{{ m }}</p> }
+        }
+      </div>
+      <p class="lm-help m-0">El precio final de la variante es el precio base más el recargo (p. ej. tallas grandes).</p>
+    </form>
+  </section>
+}
+
+@if (aReabastecer(); as v) {
+  <app-confirmar-dialogo
+    titulo="Reabastecer variante"
+    [mensaje]="v.sku + ' · ' + v.talla + ' · ' + v.color + ' — stock actual: ' + v.stock + ' unidades.'"
+    textoConfirmar="Agregar stock"
+    [peligro]="false"
+    [procesando]="reabasteciendo()"
+    (confirmar)="confirmarReabastecer()"
+    (cancelar)="aReabastecer.set(null)"
+  >
+    <label class="adm-field mt-3">
+      <span>Unidades a agregar (1 a 10000)</span>
+      <input class="lm-input" type="number" min="1" max="10000" step="1" [formControl]="cantidadReabastecer" />
+    </label>
+  </app-confirmar-dialogo>
+}

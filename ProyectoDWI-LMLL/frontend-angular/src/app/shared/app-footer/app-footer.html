@@ -1,100 +1,117 @@
-<footer class="lmll-main-footer pt-5 pb-4 mt-5">
+<footer class="lm-footer">
+  <!-- Newsletter -->
+  <section class="lm-footer__newsletter" aria-labelledby="titulo-club">
+    <div class="container lm-footer__newsletter-inner">
+      <div>
+        <h2 id="titulo-club" class="lm-footer__club-title">Únete al Club LMLL</h2>
+        <p class="lm-footer__club-text">Drops exclusivos, preventas y 10 % de descuento en tu primera compra.</p>
+      </div>
+      <form class="lm-footer__form" (submit)="suscribirse($event)" novalidate>
+        <label for="correo-club" class="lm-visually-hidden">Correo electrónico</label>
+        <div class="lm-input-group">
+          <input id="correo-club" class="lm-input" type="email" name="correo" autocomplete="email"
+                 placeholder="Tu correo electrónico" [ngModel]="correo()" (ngModelChange)="correo.set($event)"
+                 [attr.aria-invalid]="errorCorreo() ? true : null" aria-describedby="error-club" />
+          <button type="submit" class="lm-btn lm-btn--dark">Suscribirme</button>
+        </div>
+        <p id="error-club" class="lm-error" [hidden]="!errorCorreo()" role="alert">{{ errorCorreo() }}</p>
+      </form>
+    </div>
+  </section>
+
   <div class="container">
-    <div class="row g-4 pb-4 border-bottom border-secondary-subtle">
-      <!-- Columna 1: Brand & Eslogan Trasladado -->
-      <div class="col-lg-4 col-md-6">
-        <div class="d-flex align-items-center gap-2 mb-2">
-          <span class="footer-badge">LMLL</span>
-          <h4 class="brand-font text-white h4 mb-0">LA MODA TE LLAMA</h4>
-        </div>
-        <!-- Eslogan bajado a la parte inferior -->
-        <div class="text-gold-light small fw-bold text-uppercase letter-spacing-2 mb-3">
-          PERUVIAN STREETWEAR & FASHION
-        </div>
-        <p class="text-muted small pe-lg-4">
-          Marca de moda peruana que fusiona el streetwear contemporáneo con la excelencia del algodón nacional Tangüis y Pima. Diseños auténticos para vestir con carácter.
-        </p>
-        <div class="d-flex gap-3 text-gold fs-5 mt-3">
-          <a href="#" class="social-icon" title="Instagram"><i class="bi bi-instagram"></i></a>
-          <a href="#" class="social-icon" title="TikTok"><i class="bi bi-tiktok"></i></a>
-          <a href="#" class="social-icon" title="Facebook"><i class="bi bi-facebook"></i></a>
-          <a href="#" class="social-icon" title="WhatsApp"><i class="bi bi-whatsapp"></i></a>
-        </div>
-      </div>
-
-      <!-- Columna 2: Navegación de Colecciones -->
-      <div class="col-lg-2 col-6">
-        <h5 class="footer-title">Colecciones</h5>
-        <ul class="list-unstyled footer-links">
-          <li><a routerLink="/productos">Novedades 2026</a></li>
-          <li><a routerLink="/productos">Polos Oversize</a></li>
-          <li><a routerLink="/productos">Camisas de Lino</a></li>
-          <li><a routerLink="/productos">Jeans & Cargos</a></li>
-          <li><a routerLink="/productos">Calzado Urbano</a></li>
-          <li><a routerLink="/productos">Accesorios</a></li>
-        </ul>
-      </div>
-
-      <!-- Columna 3: Cuenta y Acceso de Usuario (Bajado) -->
-      <div class="col-lg-2 col-6">
-        <h5 class="footer-title">Mi Cuenta</h5>
-        <ul class="list-unstyled footer-links">
-          @if (authService.currentUser(); as user) {
-            @if (authService.hasPanelAccess()) {
-              <li><a routerLink="/admin/dashboard" class="text-gold fw-bold"><i class="bi bi-person-gear me-1"></i>Panel Admin</a></li>
-            } @else {
-              <li><a routerLink="/mis-pedidos" class="text-gold fw-bold"><i class="bi bi-box2-heart me-1"></i>Mis Pedidos</a></li>
-            }
-            <li><a routerLink="/auth/logout"><i class="bi bi-box-arrow-right me-1"></i>Cerrar Sesión</a></li>
-          } @else {
-            <li><a routerLink="/auth/login"><i class="bi bi-person me-1"></i>Iniciar Sesión</a></li>
-            <li><a routerLink="/auth/registro"><i class="bi bi-person-plus me-1"></i>Crear Cuenta</a></li>
+    <div class="lm-footer__grid">
+      <!-- Marca -->
+      <div class="lm-footer__brand">
+        <img [src]="theme.logoUrl()" alt="La Moda te Llama" width="830" height="406" loading="lazy" />
+        <p>Streetwear peruano con identidad: cortes del presente, algodón nacional y diseño hecho en Lima.</p>
+        <ul class="lm-footer__social">
+          @for (red of redes; track red.nombre) {
+            <li>
+              <a class="lm-icon-btn lm-icon-btn--sm" [href]="red.url" target="_blank" rel="noopener noreferrer"
+                 [attr.aria-label]="red.nombre + ' (se abre en una pestaña nueva)'">
+                <i class="bi" [class]="'bi-' + red.icono" aria-hidden="true"></i>
+              </a>
+            </li>
           }
-          <li><a routerLink="/seguimiento"><i class="bi bi-geo-alt me-1"></i>Rastrear Pedido</a></li>
-          <li><a routerLink="/reclamaciones"><i class="bi bi-book-half me-1"></i>Libro Reclamaciones</a></li>
         </ul>
       </div>
 
-      <!-- Columna 4: Preferencias, Modo Día/Noche & Newsletter -->
-      <div class="col-lg-4 col-md-6">
-        <h5 class="footer-title">Preferencias & Modo</h5>
-        
-        <!-- Interruptor Día/Noche (Claro/Oscuro) Bajado -->
-        <div class="theme-switch-box p-3 rounded mb-3 d-flex align-items-center justify-content-between" style="background: rgba(255,255,255,0.04); border: 1px solid rgba(255,255,255,0.08);">
-          <div>
-            <strong class="text-white small d-block">Modo de Visualización</strong>
-            <small class="text-muted">{{ esModoOscuro ? 'Modo Oscuro Activo' : 'Modo Claro Activo' }}</small>
-          </div>
-          <button type="button" 
-                  class="btn btn-sm btn-outline-warning d-flex align-items-center gap-2 px-3 py-1 rounded-pill"
-                  (click)="alternarTema()" 
-                  title="Cambiar a modo día o noche">
-            <i class="bi" [class.bi-sun-fill]="!esModoOscuro" [class.bi-moon-stars-fill]="esModoOscuro"></i>
-            <span>{{ esModoOscuro ? 'Pasar a Día' : 'Pasar a Noche' }}</span>
-          </button>
-        </div>
+      <!-- Comprar -->
+      <nav aria-labelledby="footer-comprar">
+        <h2 id="footer-comprar" class="lm-footer__title">Comprar</h2>
+        <ul class="lm-footer__links">
+          <li><a routerLink="/productos">Toda la colección</a></li>
+          <li><a routerLink="/productos" [queryParams]="{ orden: 'novedades' }">Novedades</a></li>
+          <li><a routerLink="/productos" [queryParams]="{ genero: 'hombre' }">Hombre</a></li>
+          <li><a routerLink="/productos" [queryParams]="{ genero: 'mujer' }">Mujer</a></li>
+          <li><a routerLink="/productos" [queryParams]="{ genero: 'unisex' }">Unisex</a></li>
+          <li><a routerLink="/carrito">Mi bolsa</a></li>
+        </ul>
+      </nav>
 
-        <p class="text-muted small mb-2">Club LMLL: Recibe drops exclusivos con 10% OFF en tu primer pedido.</p>
-        <div class="newsletter-box d-flex gap-2">
-          <input type="email" class="form-control form-control-sm" placeholder="Tu correo electrónico..." />
-          <button type="button" class="btn btn-brand btn-sm px-3">Unirme</button>
-        </div>
-      </div>
+      <!-- Ayuda -->
+      <nav aria-labelledby="footer-ayuda">
+        <h2 id="footer-ayuda" class="lm-footer__title">Ayuda</h2>
+        <ul class="lm-footer__links">
+          <li><a routerLink="/seguimiento">Rastrear pedido</a></li>
+          <li><a routerLink="/mis-pedidos">Mis pedidos</a></li>
+          <li><a routerLink="/reclamaciones">Libro de reclamaciones</a></li>
+          <li><span>Envío gratis desde S/ 299</span></li>
+          <li><span>Cambios sin costo en 30 días</span></li>
+        </ul>
+      </nav>
+
+      <!-- Cuenta -->
+      <nav aria-labelledby="footer-cuenta">
+        <h2 id="footer-cuenta" class="lm-footer__title">Mi cuenta</h2>
+        <ul class="lm-footer__links">
+          @if (auth.isLoggedIn()) {
+            <li><a routerLink="/mis-pedidos">Mis pedidos</a></li>
+            @if (auth.hasPanelAccess()) {
+              <li><a routerLink="/admin/dashboard">Panel de administración</a></li>
+            }
+            <li><button type="button" (click)="cerrarSesion()">Cerrar sesión</button></li>
+          } @else {
+            <li><a routerLink="/auth/login">Ingresar</a></li>
+            <li><a routerLink="/auth/registro">Crear cuenta</a></li>
+          }
+          <li><a routerLink="/productos" [queryParams]="{ favoritos: 1 }">Favoritos</a></li>
+        </ul>
+
+        <!-- Libro de reclamaciones (obligatorio en Perú) -->
+        <a routerLink="/reclamaciones" class="lm-footer__libro">
+          <i class="bi bi-journal-text" aria-hidden="true"></i>
+          <span>Libro de<br /><strong>Reclamaciones</strong></span>
+        </a>
+      </nav>
     </div>
 
-    <!-- Barra Inferior de Métodos de Pago y Derechos -->
-    <div class="d-flex flex-column flex-md-row justify-content-between align-items-center pt-4 gap-3">
-      <div class="text-muted small text-center text-md-start">
-        &copy; {{ anio }} <strong>LMLL — La Moda te LLama S.A.C.</strong> Todos los derechos reservados.
-        <span class="d-block d-md-inline ms-md-2 text-gold-light">&bull; Confeccionado en Lima, Perú</span>
-      </div>
+    <div class="lm-footer__bottom">
+      <p class="lm-footer__legal">
+        © {{ anio }} La Moda te Llama S.A.C. · Hecho en Lima, Perú
+      </p>
 
-      <div class="payment-badges d-flex align-items-center gap-2">
-        <span class="pay-chip">VISA</span>
-        <span class="pay-chip">MASTERCARD</span>
-        <span class="pay-chip yape">YAPE</span>
-        <span class="pay-chip plin">PLIN</span>
-        <span class="pay-chip">PAGO EFECTIVO</span>
+      <ul class="lm-footer__pay" aria-label="Medios de pago">
+        <li>Visa</li>
+        <li>Mastercard</li>
+        <li>Yape</li>
+        <li>Plin</li>
+        <li>PagoEfectivo</li>
+      </ul>
+
+      <div class="lm-footer__prefs">
+        <label class="lm-visually-hidden" for="moneda-footer">Moneda</label>
+        <select id="moneda-footer" class="lm-select lm-footer__select" [ngModel]="moneda.moneda()"
+                (ngModelChange)="moneda.setMoneda($event)">
+          <option value="PEN">S/ Soles (PEN)</option>
+          <option value="USD">US$ Dólares (USD)</option>
+        </select>
+        <button type="button" class="lm-btn lm-btn--outline lm-btn--sm" (click)="theme.alternar()"
+                [attr.aria-label]="theme.esOscuro() ? 'Cambiar a tema claro' : 'Cambiar a tema oscuro'">
+          <i class="bi" [class.bi-sun]="theme.esOscuro()" [class.bi-moon-stars]="!theme.esOscuro()" aria-hidden="true"></i>
+          {{ theme.esOscuro() ? 'Claro' : 'Oscuro' }}
+        </button>
       </div>
     </div>
   </div>

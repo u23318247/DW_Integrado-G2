@@ -1,0 +1,122 @@
+<header class="adm-page-header">
+  <div>
+    <h1 class="adm-page-header__title">Ingresos</h1>
+    <p class="adm-page-header__meta">Ventas cobradas (pedidos pagados, en camino o entregados), IGV incluido.</p>
+  </div>
+  <div class="adm-page-header__actions">
+    <button type="button" class="lm-btn lm-btn--outline lm-btn--sm" (click)="exportarCsv()" [disabled]="!barras().length">
+      <i class="bi bi-download" aria-hidden="true"></i> Exportar CSV
+    </button>
+  </div>
+</header>
+
+<section class="adm-panel" aria-labelledby="ing-titulo">
+  <div class="adm-toolbar">
+    <div class="adm-field">
+      <span id="ing-agrupar">Agrupar por</span>
+      <div class="ing-seg" role="radiogroup" aria-labelledby="ing-agrupar">
+        @for (op of opciones; track op.valor) {
+          <button type="button" class="lm-chip" role="radio" [class.is-selected]="agrupacion() === op.valor"
+                  [attr.aria-checked]="agrupacion() === op.valor" (click)="cambiar({ agrupacion: op.valor })">{{ op.texto }}</button>
+        }
+      </div>
+    </div>
+    <label class="adm-field">
+      <span>Año</span>
+      <select class="lm-select" [value]="anio()" (change)="cambiar({ anio: +$any($event.target).value })">
+        @for (a of anios; track a) { <option [value]="a" [selected]="a === anio()">{{ a }}</option> }
+      </select>
+    </label>
+    @if (agrupacion() !== 'mes') {
+      <label class="adm-field">
+        <span>Mes</span>
+        <select class="lm-select" [value]="mes()" (change)="cambiar({ mes: +$any($event.target).value })">
+          @for (m of meses; track $index) { <option [value]="$index + 1" [selected]="$index + 1 === mes()">{{ m }}</option> }
+        </select>
+      </label>
+    }
+  </div>
+
+  @if (error(); as mensaje) {
+    <div class="lm-alert lm-alert--danger m-3" role="alert">
+      <i class="bi bi-exclamation-circle" aria-hidden="true"></i>
+      <span class="flex-grow-1">{{ mensaje }}</span>
+      <button type="button" class="lm-btn lm-btn--link" (click)="cargar()">Reintentar</button>
+    </div>
+  } @else {
+    <div class="adm-panel__body" [attr.aria-busy]="cargando()">
+      <h2 class="ing-titulo" id="ing-titulo">{{ titulo() }}</h2>
+
+      <div class="ing-kpis">
+        <div class="ing-kpi ing-kpi--principal">
+          <span class="ing-kpi__label">Total del período</span>
+          <span class="ing-kpi__valor" data-kpi="total">{{ total() | currency: 'PEN' : 'S/ ' }}</span>
+        </div>
+        <div class="ing-kpi">
+          <span class="ing-kpi__label">Promedio por {{ unidad() }}</span>
+          <span class="ing-kpi__valor">{{ promedio() | currency: 'PEN' : 'S/ ' }}</span>
+        </div>
+        <div class="ing-kpi">
+          <span class="ing-kpi__label">Mejor {{ unidad() }}</span>
+          <span class="ing-kpi__valor">{{ mejor()?.total ?? 0 | currency: 'PEN' : 'S/ ' }}</span>
+          <span class="adm-sub">{{ mejor()?.etiquetaLarga ?? 'Sin ventas' }}</span>
+        </div>
+        <div class="ing-kpi">
+          <span class="ing-kpi__label">{{ unidadPlural() }} con ventas</span>
+          <span class="ing-kpi__valor">{{ conVentas() }} de {{ barras().length }}</span>
+        </div>
+      </div>
+
+      <!-- Gráfico de barras (una serie): el detalle exacto está en la tabla de abajo -->
+      <div class="ing-chart" [class.is-cargando]="cargando()">
+        <div class="ing-chart__plot">
+          <div class="ing-chart__grid" aria-hidden="true">
+            @for (m of escala().marcas; track m) {
+              <div class="ing-chart__line" [style.bottom.%]="(m / escala().tope) * 100">
+                <span>{{ m === 0 ? '0' : 'S/ ' + (m | number: '1.0-0') }}</span>
+              </div>
+            }
+          </div>
+          <ol class="ing-chart__bars" [attr.aria-label]="'Ingresos ' + titulo().toLowerCase()">
+            @for (b of barras(); track b.etiquetaLarga; let i = $index) {
+              <li class="ing-chart__col">
+                <button type="button" class="ing-chart__hit" [class.is-activa]="activa() === i"
+                        (mouseenter)="activa.set(i)" (mouseleave)="activa.set(null)" (focus)="activa.set(i)" (blur)="activa.set(null)"
+                        [attr.aria-label]="b.etiquetaLarga + ': ' + (b.total | currency: 'PEN' : 'S/ ')">
+                  <span class="ing-chart__fill" [style.height.%]="(b.total / escala().tope) * 100" [class.is-cero]="!b.total"></span>
+                </button>
+                @if (activa() === i) {
+                  <span class="ing-chart__tip" role="tooltip" [class.is-derecha]="i > barras().length / 2">
+                    <span class="ing-chart__tip-label">{{ b.etiquetaLarga }}</span>
+                    <strong>{{ b.total | currency: 'PEN' : 'S/ ' }}</strong>
+                  </span>
+                }
+              </li>
+            }
+          </ol>
+        </div>
+        <ol class="ing-chart__x" aria-hidden="true">
+          @for (b of barras(); track b.etiquetaLarga; let i = $index) {
+            <li [class.is-secundaria]="agrupacion() === 'dia' && i % 5 !== 0 && i !== barras().length - 1">{{ b.etiqueta }}</li>
+          }
+        </ol>
+      </div>
+
+      <details class="ing-tabla">
+        <summary>Ver como tabla</summary>
+        <div class="adm-table-wrap">
+          <table class="adm-table">
+            <caption class="lm-visually-hidden">{{ titulo() }}</caption>
+            <thead><tr><th scope="col">{{ unidadMayus() }}</th><th scope="col" class="num">Ingresos</th></tr></thead>
+            <tbody>
+              @for (b of barras(); track b.etiquetaLarga) {
+                <tr><td>{{ b.etiquetaLarga }}</td><td class="num">{{ b.total | currency: 'PEN' : 'S/ ' }}</td></tr>
+              }
+              <tr class="ing-tabla__total"><td>Total</td><td class="num">{{ total() | currency: 'PEN' : 'S/ ' }}</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </details>
+    </div>
+  }
+</section>

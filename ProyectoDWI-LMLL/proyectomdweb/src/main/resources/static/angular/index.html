@@ -1,20 +1,40 @@
 <!doctype html>
-<html lang="es" data-beasties-container>
+<html lang="es" data-theme="light" data-bs-theme="light" data-beasties-container>
 <head>
   <meta charset="utf-8">
-  <title>LMLL - Tienda de Moda (Angular)</title>
+  <title>La Moda te Llama | Streetwear peruano</title>
   <base href="/">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <link rel="icon" type="image/x-icon" href="favicon.ico">
-  <!-- Bootstrap 5.3 y Bootstrap Icons -->
+  <meta name="description" content="La Moda te Llama (LMLL): streetwear peruano, básicos premium en algodón nacional y accesorios con identidad. Envíos a todo el Perú.">
+  <meta name="theme-color" content="#b81020">
+  <link rel="icon" type="image/svg+xml" href="favicon.svg">
+  <link rel="alternate icon" href="favicon.ico">
+
+  <!-- Aplica el tema guardado antes de pintar (evita parpadeo). Ver ThemeService. -->
+  <script>
+    (function () {
+      try {
+        var tema = localStorage.getItem('lmll_theme') === 'dark' ? 'dark' : 'light';
+        document.documentElement.setAttribute('data-theme', tema);
+        document.documentElement.setAttribute('data-bs-theme', tema);
+      } catch (e) {}
+    })();
+  </script>
+
+  <!-- Bootstrap 5.3 (grilla y utilidades) y Bootstrap Icons -->
   <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
   <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
-  <!-- Google Fonts -->
+
+  <!-- Tipografías de marca: Cormorant Garamond (títulos) y DM Sans (texto) -->
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@400;600;700&amp;family=DM+Sans:wght@400;500;600&amp;display=swap" rel="stylesheet">
-<style>:root{--color-brand:#d4af37;--color-dark:#121212;--color-card-bg:#1c1c1e;--color-card-border:#2c2c2e;--color-text-main:#f5f5f7;--color-text-muted:#a1a1a6}body{background-color:#121212;color:#f5f5f7;font-family:DM Sans,sans-serif;min-height:100vh}</style><link rel="stylesheet" href="styles.css" media="print" onload="this.media='all'"><noscript><link rel="stylesheet" href="styles.css"></noscript></head>
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;0,700;1,500&amp;family=DM+Sans:opsz,wght@9..40,400;9..40,500;9..40,600;9..40,700&amp;display=swap" rel="stylesheet">
+
+  <!-- Google Identity Services (login con Google) -->
+  <script src="https://accounts.google.com/gsi/client" async defer></script>
+<style>:root{--lm-font-display:"Cormorant Garamond", "Times New Roman", Georgia, serif;--lm-font-body:"DM Sans", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;--lm-text-2xs:.6875rem;--lm-text-xs:.75rem;--lm-text-sm:.875rem;--lm-text-base:1rem;--lm-text-lg:1.125rem;--lm-text-xl:1.375rem;--lm-text-2xl:1.75rem;--lm-text-3xl:clamp(1.875rem, 1.5rem + 1.5vw, 2.5rem);--lm-text-4xl:clamp(2.25rem, 1.6rem + 2.6vw, 3.5rem);--lm-text-display:clamp(2.75rem, 1.7rem + 4.2vw, 5.25rem);--lm-leading-tight:1.12;--lm-leading-snug:1.3;--lm-leading-normal:1.6;--lm-tracking-caps:.1em;--lm-space-1:.25rem;--lm-space-2:.5rem;--lm-space-3:.75rem;--lm-space-4:1rem;--lm-space-5:1.5rem;--lm-space-6:2rem;--lm-space-7:3rem;--lm-space-8:4rem;--lm-space-9:6rem;--lm-radius-xs:2px;--lm-radius-sm:4px;--lm-radius-md:8px;--lm-radius-lg:14px;--lm-radius-pill:999px;--lm-header-h:64px;--lm-announcement-h:34px;--lm-sheet-w:420px;--lm-z-header:1030;--lm-z-overlay:1040;--lm-z-sheet:1045;--lm-z-modal:1055;--lm-z-toast:1090;--lm-ease:cubic-bezier(.2, .7, .2, 1);--lm-dur-fast:.15s;--lm-dur:.25s;--lm-dur-slow:.45s}:root{color-scheme:light;--lm-brand:#b81020;--lm-brand-hover:#970c1a;--lm-brand-text:#a50e1d;--lm-brand-soft:#fbecee;--lm-brand-rgb:184, 16, 32;--lm-on-brand:#ffffff;--lm-accent:#c9a14a;--lm-accent-text:#85601a;--lm-accent-soft:#f7f0e1;--lm-bg:#ffffff;--lm-surface:#faf8f5;--lm-surface-2:#f2eee8;--lm-surface-inverse:#171412;--lm-border:#e7e1d9;--lm-border-strong:#cbc3b8;--lm-text:#1a1714;--lm-text-muted:#5f5a54;--lm-text-subtle:#857f77;--lm-text-inverse:#faf8f5;--lm-focus:#1a1714;--lm-success:#1d7348;--lm-success-soft:#e5f3ea;--lm-warning:#8a5800;--lm-warning-soft:#fcf1d9;--lm-danger:#b42318;--lm-danger-soft:#fdeceb;--lm-info:#1d5a8c;--lm-info-soft:#e6eff7;--lm-overlay:rgba(23, 20, 18, .48);--lm-glass:rgba(255, 255, 255, .88);--lm-shadow-sm:0 1px 2px rgba(23, 20, 18, .06), 0 1px 3px rgba(23, 20, 18, .05);--lm-shadow-md:0 6px 18px rgba(23, 20, 18, .08), 0 2px 6px rgba(23, 20, 18, .05);--lm-shadow-lg:0 24px 48px rgba(23, 20, 18, .14), 0 8px 16px rgba(23, 20, 18, .06);--lm-skeleton-base:#efeae3;--lm-skeleton-shine:#f8f5f1;--lm-select-arrow:url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3e%3cpath fill='none' stroke='%231a1714' stroke-linecap='round' stroke-linejoin='round' stroke-width='1.6' d='m3 6 5 5 5-5'/%3e%3c/svg%3e")}@media(prefers-reduced-motion:reduce){:root{--lm-dur-fast:1ms;--lm-dur:1ms;--lm-dur-slow:1ms}}html{-webkit-text-size-adjust:100%;text-size-adjust:100%;scroll-padding-top:calc(var(--lm-header-h) + 1rem)}@media(prefers-reduced-motion:no-preference){html{scroll-behavior:smooth}}body{margin:0;min-height:100vh;background-color:var(--lm-bg);color:var(--lm-text);font-family:var(--lm-font-body);font-size:var(--lm-text-base);line-height:var(--lm-leading-normal);-webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale;overflow-x:clip;transition:background-color var(--lm-dur) var(--lm-ease),color var(--lm-dur) var(--lm-ease)}@media(prefers-reduced-motion:reduce){*,*:before,*:after{animation-duration:1ms!important;animation-iteration-count:1!important;transition-duration:1ms!important}}:root{--bs-body-font-family:var(--lm-font-body);--bs-body-bg:var(--lm-bg);--bs-body-color:var(--lm-text);--bs-emphasis-color:var(--lm-text);--bs-heading-color:inherit;--bs-secondary-color:var(--lm-text-muted);--bs-tertiary-color:var(--lm-text-subtle);--bs-secondary-bg:var(--lm-surface-2);--bs-tertiary-bg:var(--lm-surface);--bs-border-color:var(--lm-border);--bs-border-color-translucent:var(--lm-border);--bs-link-color:var(--lm-brand-text);--bs-link-hover-color:var(--lm-brand-hover);--bs-link-color-rgb:var(--lm-brand-rgb);--bs-link-hover-color-rgb:var(--lm-brand-rgb);--bs-primary-rgb:var(--lm-brand-rgb);--bs-border-radius:var(--lm-radius-sm);--bs-border-radius-sm:var(--lm-radius-xs);--bs-border-radius-lg:var(--lm-radius-md);--bs-border-radius-xl:var(--lm-radius-lg);--bs-box-shadow:var(--lm-shadow-md);--bs-box-shadow-sm:var(--lm-shadow-sm);--bs-box-shadow-lg:var(--lm-shadow-lg);--bs-focus-ring-color:rgba(var(--lm-brand-rgb), .3);--bs-card-bg:var(--lm-bg);--bs-brand:var(--lm-brand);--bs-brand-rgb:var(--lm-brand-rgb)}app-root{display:flex;flex-direction:column;min-height:100vh}</style><link rel="stylesheet" href="styles.css" media="print" onload="this.media='all'"><noscript><link rel="stylesheet" href="styles.css"></noscript></head>
 <body>
   <app-root></app-root>
-<script src="main.js" type="module"></script></body>
+  <noscript>Activa JavaScript para comprar en La Moda te Llama.</noscript>
+<link rel="modulepreload" href="chunk-NKIC4HZM.js"><link rel="modulepreload" href="chunk-MWDKUFTM.js"><link rel="modulepreload" href="chunk-5SDAFHJY.js"><link rel="modulepreload" href="chunk-RAHVYM5X.js"><link rel="modulepreload" href="chunk-AMUZRK4H.js"><link rel="modulepreload" href="chunk-KWZYLDD6.js"><link rel="modulepreload" href="chunk-6GPT7DYB.js"><link rel="modulepreload" href="chunk-WQCBJ5AN.js"><link rel="modulepreload" href="chunk-3URJLVEI.js"><link rel="modulepreload" href="chunk-LFIWZPKD.js"><script src="main.js" type="module"></script></body>
 </html>

@@ -1,488 +1,400 @@
-<div class="checkout-container">
-  <!-- Progress Stepper -->
-  <nav class="checkout-stepper" aria-label="Pasos del checkout">
-    <ol class="stepper-list">
-      <li class="stepper-item" [class.active]="currentStep() === 'datos'" [class.completed]="currentStep() !== 'datos'">
-        <span class="stepper-number">1</span>
-        <span class="stepper-label">Datos</span>
+<div class="container lm-checkout">
+  <header class="lm-page-header">
+    <nav aria-label="Ruta de navegación">
+      <ol class="lm-breadcrumb">
+        <li><a routerLink="/">Inicio</a></li>
+        <li><a routerLink="/carrito">Bolsa</a></li>
+        <li aria-current="page">Pago</li>
+      </ol>
+    </nav>
+    <h1 class="lm-page-header__title">Finaliza tu compra</h1>
+  </header>
+
+  @if (cart.estaVacia() && !pagado()) {
+    <app-empty-state icono="bag" titulo="Tu bolsa está vacía"
+                     mensaje="Agrega prendas a tu bolsa para continuar con el pago.">
+      <a routerLink="/productos" class="lm-btn lm-btn--dark">Ver colección</a>
+      <a routerLink="/mis-pedidos" class="lm-btn lm-btn--outline">Mis pedidos</a>
+    </app-empty-state>
+  } @else {
+    <ol class="lm-steps" aria-label="Pasos de la compra">
+      <li [class.is-active]="paso() === 1" [class.is-done]="paso() === 2" [attr.aria-current]="paso() === 1 ? 'step' : null">
+        <span class="lm-steps__num">@if (paso() === 2) { <i class="bi bi-check-lg" aria-hidden="true"></i> } @else { 1 }</span>
+        Entrega
       </li>
-      <li class="stepper-item" [class.active]="currentStep() === 'pago'" [class.completed]="currentStep() === 'confirmacion'">
-        <span class="stepper-number">2</span>
-        <span class="stepper-label">Pago</span>
+      <li [class.is-active]="paso() === 2" [attr.aria-current]="paso() === 2 ? 'step' : null">
+        <span class="lm-steps__num">2</span> Pago
       </li>
-      <li class="stepper-item" [class.active]="currentStep() === 'confirmacion'">
-        <span class="stepper-number">3</span>
-        <span class="stepper-label">Confirmar</span>
-      </li>
+      <li><span class="lm-steps__num">3</span> Confirmación</li>
     </ol>
-    <div class="stepper-progress">
-      <div class="stepper-progress-bar" [style.width.%]="getProgressPercentage()"></div>
-    </div>
-  </nav>
 
-  <!-- Error Global -->
-  @if (error()) {
-    <div class="alert alert-danger alert-dismissible fade show" role="alert">
-      <i class="bi bi-exclamation-triangle-fill me-2"></i>
-      {{ error() }}
-      <button type="button" class="btn-close" (click)="error.set(null)"></button>
-    </div>
-  }
+    <div class="lm-checkout__grid">
+      <!-- ============ Resumen (arriba y plegable en móvil, columna derecha en escritorio) ============ -->
+      <aside class="lm-checkout__aside" aria-labelledby="titulo-resumen">
+        <div class="lm-card lm-card--surface lm-summary" [class.is-open]="resumenAbierto()">
+          <button type="button" class="lm-summary__toggle" (click)="resumenAbierto.set(!resumenAbierto())"
+                  [attr.aria-expanded]="resumenAbierto()" aria-controls="resumen-cuerpo">
+            <span id="titulo-resumen" class="lm-card__title">Resumen ({{ cart.totalItems() }})</span>
+            <span class="lm-summary__toggle-total">
+              @if (totalAPagar() !== null) { {{ totalAPagar() | soles }} }
+              <i class="bi" [class.bi-chevron-down]="!resumenAbierto()" [class.bi-chevron-up]="resumenAbierto()" aria-hidden="true"></i>
+            </span>
+          </button>
 
-  <!-- PASO 1: DATOS DEL CLIENTE -->
-  @if (currentStep() === 'datos') {
-    <form [formGroup]="checkoutForm" class="checkout-form" (ngSubmit)="nextStep()">
-      <div class="row g-4">
-        <!-- Columna Izquierda: Datos Personales -->
-        <div class="col-lg-7">
-          <section class="form-section">
-            <h3 class="section-title"><i class="bi bi-person-fill me-2"></i>Datos Personales</h3>
+          <div id="resumen-cuerpo" class="lm-summary__body">
+            <ul class="lm-summary__items">
+              @for (item of cart.items(); track cart.claveDe(item)) {
+                <li class="lm-summary__item">
+                  <span class="lm-summary__thumb">
+                    <img [src]="item.imagen || respaldo" alt="" width="52" height="69" loading="lazy" appImgFallback />
+                    <span class="lm-summary__qty" aria-hidden="true">{{ item.cantidad }}</span>
+                  </span>
+                  <span class="lm-summary__info">
+                    <span class="lm-summary__name">{{ item.nombre }}</span>
+                    <span class="lm-help">
+                      @if (item.talla) { Talla {{ item.talla }} · } @if (item.color) { {{ item.color }} · } Cant. {{ item.cantidad }}
+                    </span>
+                    @if (lineaDe(item)?.problema; as problema) { <span class="lm-error">{{ problema }}</span> }
+                    @if (!item.id) { <span class="lm-error">Vuelve a agregar esta prenda desde su ficha.</span> }
+                  </span>
+                  <span class="lm-summary__price">{{ (lineaDe(item)?.subtotal ?? item.precio * item.cantidad) | soles }}</span>
+                </li>
+              }
+            </ul>
 
-            <div class="row g-3">
-              <div class="col-md-6">
-                <label for="dni" class="form-label required">DNI</label>
-                <input
-                  type="text"
-                  id="dni"
-                  formControlName="dni"
-                  class="form-control"
-                  [class.is-invalid]="isFieldInvalid('dni')"
-                  placeholder="12345678"
-                  maxlength="8"
-                  autocomplete="off"
-                >
-                @if (getFieldError('dni')) {
-                  <div class="invalid-feedback">{{ getFieldError('dni') }}</div>
-                }
-                <small class="form-text text-muted">Consultaremos automáticamente tus datos en RENIEC</small>
-              </div>
-
-              <div class="col-md-6">
-                <label for="email" class="form-label required">Email</label>
-                <input
-                  type="email"
-                  id="email"
-                  formControlName="email"
-                  class="form-control"
-                  [class.is-invalid]="isFieldInvalid('email')"
-                  placeholder="correo@ejemplo.com"
-                >
-                @if (getFieldError('email')) {
-                  <div class="invalid-feedback">{{ getFieldError('email') }}</div>
-                }
-              </div>
-
-              <div class="col-md-6">
-                <label for="nombres" class="form-label required">Nombres</label>
-                <input
-                  type="text"
-                  id="nombres"
-                  formControlName="nombres"
-                  class="form-control"
-                  [class.is-invalid]="isFieldInvalid('nombres')"
-                  placeholder="Juan Carlos"
-                >
-                @if (getFieldError('nombres')) {
-                  <div class="invalid-feedback">{{ getFieldError('nombres') }}</div>
-                }
-              </div>
-
-              <div class="col-md-6">
-                <label for="apellidos" class="form-label required">Apellidos</label>
-                <input
-                  type="text"
-                  id="apellidos"
-                  formControlName="apellidos"
-                  class="form-control"
-                  [class.is-invalid]="isFieldInvalid('apellidos')"
-                  placeholder="Pérez García"
-                >
-                @if (getFieldError('apellidos')) {
-                  <div class="invalid-feedback">{{ getFieldError('apellidos') }}</div>
-                }
-              </div>
-
-              <div class="col-md-6">
-                <label for="telefono" class="form-label required">Teléfono</label>
-                <input
-                  type="tel"
-                  id="telefono"
-                  formControlName="telefono"
-                  class="form-control"
-                  [class.is-invalid]="isFieldInvalid('telefono')"
-                  placeholder="987654321"
-                  maxlength="9"
-                >
-                @if (getFieldError('telefono')) {
-                  <div class="invalid-feedback">{{ getFieldError('telefono') }}</div>
-                }
-                <small class="form-text text-muted">Formato: 9XXXXXXXX</small>
-              </div>
-            </div>
-          </section>
-
-          <!-- Tipo de Comprobante -->
-          <section class="form-section">
-            <h3 class="section-title"><i class="bi bi-receipt-cutoff me-2"></i>Tipo de Comprobante</h3>
-            <div class="row g-3">
-              <div class="col-md-6">
-                <div class="form-check comprobante-option">
-                  <input
-                    type="radio"
-                    class="form-check-input"
-                    id="boleta"
-                    formControlName="tipoComprobante"
-                    value="BOLETA"
-                  >
-                  <label class="form-check-label w-100" for="boleta">
-                    <i class="bi bi-receipt me-2"></i>
-                    <strong>Boleta de Venta</strong>
-                    <span class="text-muted d-block small">Para personas naturales</span>
-                  </label>
-                </div>
-              </div>
-              <div class="col-md-6">
-                <div class="form-check comprobante-option">
-                  <input
-                    type="radio"
-                    class="form-check-input"
-                    id="factura"
-                    formControlName="tipoComprobante"
-                    value="FACTURA"
-                  >
-                  <label class="form-check-label w-100" for="factura">
-                    <i class="bi bi-file-earmark-text-fill me-2"></i>
-                    <strong>Factura</strong>
-                    <span class="text-muted d-block small">Para empresas (requiere RUC)</span>
-                  </label>
-                </div>
-              </div>
-            </div>
-
-            <!-- Campos Factura (condicionales) -->
-            @if (checkoutForm.get('tipoComprobante')?.value === 'FACTURA') {
-              <div class="row g-3 mt-3 factura-fields">
-                <div class="col-md-6">
-                  <label for="ruc" class="form-label required">RUC</label>
-                  <input
-                    type="text"
-                    id="ruc"
-                    formControlName="ruc"
-                    class="form-control"
-                    [class.is-invalid]="isFieldInvalid('ruc')"
-                    placeholder="20123456789"
-                    maxlength="11"
-                  >
-                  @if (getFieldError('ruc')) {
-                    <div class="invalid-feedback">{{ getFieldError('ruc') }}</div>
-                  }
-                </div>
-                <div class="col-md-6">
-                  <label for="razonSocial" class="form-label required">Razón Social</label>
-                  <input
-                    type="text"
-                    id="razonSocial"
-                    formControlName="razonSocial"
-                    class="form-control"
-                    [class.is-invalid]="isFieldInvalid('razonSocial')"
-                    placeholder="Empresa SAC"
-                  >
-                  @if (getFieldError('razonSocial')) {
-                    <div class="invalid-feedback">{{ getFieldError('razonSocial') }}</div>
-                  }
+            @if (lineasConProblema().length) {
+              <div class="lm-alert lm-alert--warning" role="alert">
+                <i class="bi bi-exclamation-triangle" aria-hidden="true"></i>
+                <div>
+                  Algunas prendas cambiaron de stock.
+                  <button type="button" class="lm-btn lm-btn--link lm-btn--sm" (click)="ajustarBolsa()">Ajustar mi bolsa</button>
                 </div>
               </div>
             }
-          </section>
-        </div>
-
-        <!-- Columna Derecha: Dirección -->
-        <div class="col-lg-5">
-          <section class="form-section">
-            <h3 class="section-title"><i class="bi bi-geo-alt-fill me-2"></i>Dirección de Envío</h3>
-
-            <div class="mb-3">
-              <label for="direccion" class="form-label required">Dirección Completa</label>
-              <textarea
-                id="direccion"
-                formControlName="direccion"
-                class="form-control"
-                [class.is-invalid]="isFieldInvalid('direccion')"
-                rows="3"
-                placeholder="Av. Principal 123, Urb. Las Gardenias, Referencia: Frente al parque"
-              ></textarea>
-              @if (getFieldError('direccion')) {
-                <div class="invalid-feedback">{{ getFieldError('direccion') }}</div>
-              }
-            </div>
-
-            <div class="row g-3">
-              <div class="col-md-4">
-                <label for="departamento" class="form-label required">Departamento</label>
-                <input
-                  type="text"
-                  id="departamento"
-                  formControlName="departamento"
-                  class="form-control"
-                  [class.is-invalid]="isFieldInvalid('departamento')"
-                  placeholder="Lima"
-                >
-                @if (getFieldError('departamento')) {
-                  <div class="invalid-feedback">{{ getFieldError('departamento') }}</div>
-                }
+            @if (sinVariante().length) {
+              <div class="lm-alert lm-alert--warning" role="alert">
+                <i class="bi bi-exclamation-triangle" aria-hidden="true"></i>
+                <div>
+                  Hay prendas guardadas sin talla o color.
+                  <button type="button" class="lm-btn lm-btn--link lm-btn--sm" (click)="quitarSinVariante()">Quitarlas</button>
+                </div>
               </div>
-              <div class="col-md-4">
-                <label for="provincia" class="form-label required">Provincia</label>
-                <input
-                  type="text"
-                  id="provincia"
-                  formControlName="provincia"
-                  class="form-control"
-                  [class.is-invalid]="isFieldInvalid('provincia')"
-                  placeholder="Lima"
-                >
-                @if (getFieldError('provincia')) {
-                  <div class="invalid-feedback">{{ getFieldError('provincia') }}</div>
-                }
-              </div>
-              <div class="col-md-4">
-                <label for="distrito" class="form-label required">Distrito</label>
-                <input
-                  type="text"
-                  id="distrito"
-                  formControlName="distrito"
-                  class="form-control"
-                  [class.is-invalid]="isFieldInvalid('distrito')"
-                  placeholder="Miraflores"
-                >
-                @if (getFieldError('distrito')) {
-                  <div class="invalid-feedback">{{ getFieldError('distrito') }}</div>
-                }
-              </div>
-            </div>
+            }
 
-            <div class="mb-3">
-              <label for="referencia" class="form-label">Referencia (Opcional)</label>
-              <input
-                type="text"
-                id="referencia"
-                formControlName="referencia"
-                class="form-control"
-                placeholder="Frente al parque, casa azul, 2do piso"
-              >
-            </div>
-          </section>
-
-          <!-- Términos y Condiciones -->
-          <section class="form-section">
-            <div class="form-check">
-              <input
-                type="checkbox"
-                class="form-check-input"
-                id="terminos"
-                formControlName="terminos"
-                [class.is-invalid]="isFieldInvalid('terminos')"
-              >
-              <label class="form-check-label" for="terminos">
-                Acepto los <a href="/terminos" target="_blank">Términos y Condiciones</a> y la
-                <a href="/privacidad" target="_blank">Política de Privacidad</a>
-              </label>
-              @if (getFieldError('terminos')) {
-                <div class="invalid-feedback d-block">{{ getFieldError('terminos') }}</div>
-              }
-            </div>
-          </section>
-        </div>
-      </div>
-
-      <!-- Botones de navegación -->
-      <div class="checkout-actions">
-        <button type="button" class="btn btn-outline-secondary" (click)="cancelar()">
-          <i class="bi bi-x-lg me-1"></i> Cancelar
-        </button>
-        <button type="submit" class="btn btn-brand" [disabled]="!isDatosValido() || submitting()">
-          @if (submitting()) {
-            <span class="spinner-border spinner-border-sm me-2"></span>
-          }
-          Continuar al Pago <i class="bi bi-chevron-right ms-1"></i>
-        </button>
-      </div>
-    </form>
-  }
-
-  <!-- PASO 2: MÉTODO DE PAGO -->
-  @if (currentStep() === 'pago') {
-    <div class="checkout-form">
-      <div class="row g-4">
-        <div class="col-lg-7">
-          <section class="form-section">
-            <h3 class="section-title"><i class="bi bi-credit-card-fill me-2"></i>Seleccionar Método de Pago</h3>
-
-            <div class="payment-methods-grid">
-              @for (method of paymentMethods; track method.value) {
-                <button
-                  type="button"
-                  class="payment-method-card"
-                  [class.selected]="selectedPaymentMethod() === method.value"
-                  (click)="selectPaymentMethod(method.value)"
-                >
-                  <div class="method-icon">{{ method.icon }}</div>
-                  <div class="method-info">
-                    <strong>{{ method.label }}</strong>
-                    <small class="text-muted d-block">{{ method.description }}</small>
+            <!-- Cupón -->
+            <div class="lm-summary__block">
+              @if (cart.cupon(); as cupon) {
+                <div class="lm-summary__coupon">
+                  <span class="lm-badge lm-badge--success"><i class="bi bi-tag" aria-hidden="true"></i> {{ cupon.codigo }}</span>
+                  <span>−{{ cupon.porcentajeDescuento }} %</span>
+                  <button type="button" class="lm-btn lm-btn--link lm-btn--sm" (click)="quitarCupon()">Quitar</button>
+                </div>
+              } @else {
+                <form (submit)="aplicarCupon($event)">
+                  <label for="cupon-pago" class="lm-label">Cupón de descuento</label>
+                  <div class="lm-input-group">
+                    <input id="cupon-pago" class="lm-input" placeholder="Ej. LMLL10" autocomplete="off" [value]="codigoCupon()"
+                           (input)="codigoCupon.set(valor($event))" aria-describedby="cupon-pago-msg" />
+                    <button type="submit" class="lm-btn lm-btn--outline" [disabled]="validandoCupon() || !codigoCupon().trim()">
+                      @if (validandoCupon()) { <span class="lm-spinner" aria-hidden="true"></span> } Aplicar
+                    </button>
                   </div>
-                  @if (selectedPaymentMethod() === method.value) {
-                    <i class="bi bi-check-circle-fill method-check"></i>
-                  }
-                </button>
+                </form>
               }
+              <div id="cupon-pago-msg" aria-live="polite">
+                @if (mensajeCupon(); as m) { <p [class]="m.tipo === 'ok' ? 'lm-summary__ok' : 'lm-error'">{{ m.texto }}</p> }
+              </div>
             </div>
 
-            <!-- Resumen de orden -->
-            <div class="order-summary mt-4">
-              <h4 class="mb-3">Resumen de tu Orden</h4>
-              @for (item of cartItems(); track item.sku || item.productoId) {
-                <div class="summary-item d-flex gap-3">
-                  <img [src]="item.imagen" [alt]="item.nombre" class="summary-img" loading="lazy">
-                  <div class="flex-grow-1">
-                    <div class="fw-medium small">{{ item.nombre }}</div>
-                    <div class="text-muted small">
-                      @if (item.talla) { Talla: {{ item.talla }} • }
-                      @if (item.color) { Color: {{ item.color }} • }
-                      Cant: {{ item.cantidad }}
-                    </div>
-                  </div>
-                  <div class="text-end">
-                    <div class="fw-medium">S/ {{ (item.precio * item.cantidad).toFixed(2) }}</div>
-                  </div>
+            @if (cotizacion(); as c) {
+              <dl class="lm-summary__totals" [class.is-loading]="cotizando()" aria-live="polite">
+                <div><dt>Productos</dt><dd>{{ c.subtotal | soles }}</dd></div>
+                @if (c.descuento > 0) { <div class="lm-summary__discount"><dt>Descuento</dt><dd>−{{ c.descuento | soles }}</dd></div> }
+                <div>
+                  <dt>Envío
+                    <small>
+                      @if (distrito()) { {{ c.envio?.zona }} · {{ c.envio?.tiempoEstimado }} } @else { Estimado para Lima: ingresa tu distrito }
+                    </small>
+                  </dt>
+                  <dd>{{ c.costoEnvio > 0 ? (c.costoEnvio | soles) : 'Gratis' }}</dd>
                 </div>
-              }
-
-              <div class="summary-totals">
-                <div class="d-flex justify-content-between">
-                  <span>Subtotal</span>
-                  <span>S/ {{ subtotal().toFixed(2) }}</span>
-                </div>
-                <div class="d-flex justify-content-between">
-                  <span>IGV (18%)</span>
-                  <span>S/ {{ igv().toFixed(2) }}</span>
-                </div>
-                <div class="d-flex justify-content-between fw-bold fs-5 border-top pt-2 mt-2">
-                  <span>Total</span>
-                  <span>{{ totalFormatted() }}</span>
+                <div class="lm-summary__grand"><dt>Total</dt><dd data-testid="total-pagar">{{ c.total | soles }}</dd></div>
+                <div class="lm-summary__tax"><dt>Incluye IGV (18 %)</dt><dd>{{ c.igv | soles }}</dd></div>
+              </dl>
+            } @else if (errorCotizacion()) {
+              <div class="lm-alert lm-alert--danger" role="alert">
+                <i class="bi bi-exclamation-circle" aria-hidden="true"></i>
+                <div>{{ errorCotizacion() }}
+                  <button type="button" class="lm-btn lm-btn--link lm-btn--sm" (click)="reintentarCotizacion()">Reintentar</button>
                 </div>
               </div>
-            </div>
-          </section>
-        </div>
-
-        <div class="col-lg-5">
-          <aside class="checkout-sidebar">
-            <div class="sidebar-card">
-              <h4 class="sidebar-title">Detalle del Pago</h4>
-              <div class="sidebar-row">
-                <span>Método:</span>
-                <strong>{{ getPaymentMethodLabel(selectedPaymentMethod()) }}</strong>
-              </div>
-              <div class="sidebar-row">
-                <span>Total a pagar:</span>
-                <strong class="text-brand">{{ totalFormatted() }}</strong>
-              </div>
-              <hr>
-              <p class="small text-muted mb-0">
-                <i class="bi bi-shield-check me-1"></i>
-                Tu pago es procesado de forma segura. No almacenamos datos de tu tarjeta.
-              </p>
-            </div>
-          </aside>
-        </div>
-      </div>
-
-      <div class="checkout-actions">
-        <button type="button" class="btn btn-outline-secondary" (click)="prevStep()">
-          <i class="bi bi-chevron-left me-1"></i> Volver
-        </button>
-        <button type="button" class="btn btn-brand" (click)="procesarPago()" [disabled]="submitting()">
-          @if (submitting()) {
-            <span class="spinner-border spinner-border-sm me-2"></span>
-            Procesando...
-          } @else {
-            <i class="bi bi-lock-fill me-1"></i> Pagar {{ totalFormatted() }}
-          }
-        </button>
-      </div>
-    </div>
-  }
-
-  <!-- PASO 3: CONFIRMACIÓN / QR YAPE/PLIN -->
-  @if (currentStep() === 'confirmacion') {
-    @if (selectedPaymentMethod() === 'YAPE' || selectedPaymentMethod() === 'PLIN') {
-      <!-- Modal QR Yape/Plin -->
-      <div class="checkout-form">
-        @if (yapeQrData(); as qr) {
-          <div class="yape-qr-container text-center">
-            <div class="qr-header mb-4">
-              <div class="qr-icon">{{ selectedPaymentMethod() === 'YAPE' ? '📱' : '📱' }}</div>
-              <h3>Paga con {{ selectedPaymentMethod() }}</h3>
-              <p class="text-muted">Escanea el código QR desde la app</p>
-            </div>
-
-            <div class="qr-code-wrapper mb-4">
-              <img [src]="qr.qrUrl" [alt]="'QR ' + selectedPaymentMethod()" class="qr-image">
-              @if (yapePollingActive()) {
-                <div class="qr-pulse"></div>
-              }
-            </div>
-
-            <div class="qr-countdown mb-4">
-              <div class="countdown-circle">
-                <span class="countdown-time">{{ formatCountdown(yapeCountdown()) }}</span>
-              </div>
-              <p class="text-muted small mb-0">El código expira en</p>
-            </div>
-
-            <div class="qr-instructions">
-              <ol class="text-start small text-muted">
-                <li>Abre la app {{ selectedPaymentMethod() }} en tu celular</li>
-                <li>Selecciona "Pagar con QR" o "Escanear código"</li>
-                <li>Apunta la cámara a este código</li>
-                <li>Confirma el pago de {{ totalFormatted() }}</li>
-              </ol>
-            </div>
-
-            <div class="qr-actions mt-4">
-              <button type="button" class="btn btn-outline-secondary" (click)="regenerarQr()" [disabled]="submitting()">
-                <i class="bi bi-arrow-clockwise me-1"></i> Generar nuevo código
-              </button>
-              <button type="button" class="btn btn-danger" (click)="cancelar()">
-                <i class="bi bi-x-lg me-1"></i> Cancelar pago
-              </button>
-            </div>
-
-            @if (yapePollingActive()) {
-              <div class="polling-status mt-3">
-                <div class="spinner-border spinner-border-sm text-brand me-2"></div>
-                <span class="text-muted">Verificando pago automáticamente...</span>
-              </div>
+            } @else {
+              <p class="lm-summary__loading" role="status"><span class="lm-spinner" aria-hidden="true"></span> Calculando total…</p>
             }
           </div>
+        </div>
+      </aside>
+
+      <!-- ============ Paso 1: entrega y comprobante ============ -->
+      <div class="lm-checkout__main">
+        @if (paso() === 1) {
+          <form [formGroup]="datos" (ngSubmit)="continuar()" novalidate aria-labelledby="titulo-datos">
+            <section class="lm-card lm-checkout__section">
+              <h2 id="titulo-datos" class="lm-checkout__title">Tus datos</h2>
+              <div class="row g-3">
+                <div class="col-sm-6 lm-field">
+                  <label class="lm-label" for="nombres">Nombres</label>
+                  <input class="lm-input" id="nombres" formControlName="nombres" autocomplete="given-name"
+                         [attr.aria-invalid]="error(datos.controls.nombres, 'nombres') ? true : null" aria-describedby="nombres-error" />
+                  @if (error(datos.controls.nombres, 'nombres'); as e) { <p class="lm-error" id="nombres-error">{{ e }}</p> }
+                </div>
+                <div class="col-sm-6 lm-field">
+                  <label class="lm-label" for="apellidos">Apellidos</label>
+                  <input class="lm-input" id="apellidos" formControlName="apellidos" autocomplete="family-name"
+                         [attr.aria-invalid]="error(datos.controls.apellidos, 'apellidos') ? true : null" aria-describedby="apellidos-error" />
+                  @if (error(datos.controls.apellidos, 'apellidos'); as e) { <p class="lm-error" id="apellidos-error">{{ e }}</p> }
+                </div>
+                <div class="col-sm-6 lm-field">
+                  <label class="lm-label" for="dni">DNI</label>
+                  <input class="lm-input" id="dni" formControlName="dni" inputmode="numeric" maxlength="8" autocomplete="off"
+                         [attr.aria-invalid]="error(datos.controls.dni, 'dni') ? true : null" aria-describedby="dni-ayuda dni-error" />
+                  <p class="lm-help" id="dni-ayuda">Va en tu boleta. Si lo encontramos, completamos tu nombre.</p>
+                  @if (error(datos.controls.dni, 'dni'); as e) { <p class="lm-error" id="dni-error">{{ e }}</p> }
+                </div>
+                <div class="col-sm-6 lm-field">
+                  <label class="lm-label" for="telefono">Celular</label>
+                  <input class="lm-input" id="telefono" formControlName="telefono" type="tel" inputmode="numeric" maxlength="9"
+                         autocomplete="tel-national" placeholder="9XXXXXXXX"
+                         [attr.aria-invalid]="error(datos.controls.telefono, 'telefono') ? true : null" aria-describedby="telefono-error" />
+                  @if (error(datos.controls.telefono, 'telefono'); as e) { <p class="lm-error" id="telefono-error">{{ e }}</p> }
+                </div>
+                <div class="col-12 lm-field">
+                  <label class="lm-label" for="email">Correo</label>
+                  <input class="lm-input" id="email" formControlName="email" type="email" autocomplete="email"
+                         [attr.aria-invalid]="error(datos.controls.email, 'email') ? true : null" aria-describedby="email-ayuda email-error" />
+                  <p class="lm-help" id="email-ayuda">Aquí te enviamos el comprobante.</p>
+                  @if (error(datos.controls.email, 'email'); as e) { <p class="lm-error" id="email-error">{{ e }}</p> }
+                </div>
+              </div>
+            </section>
+
+            <section class="lm-card lm-checkout__section" aria-labelledby="titulo-envio">
+              <h2 id="titulo-envio" class="lm-checkout__title">Dirección de envío</h2>
+              <div class="row g-3">
+                <div class="col-12 lm-field">
+                  <label class="lm-label" for="direccion">Dirección</label>
+                  <input class="lm-input" id="direccion" formControlName="direccion" autocomplete="street-address"
+                         placeholder="Av. / Calle, número, dpto."
+                         [attr.aria-invalid]="error(datos.controls.direccion, 'direccion') ? true : null" aria-describedby="direccion-error" />
+                  @if (error(datos.controls.direccion, 'direccion'); as e) { <p class="lm-error" id="direccion-error">{{ e }}</p> }
+                </div>
+                <div class="col-sm-4 lm-field">
+                  <label class="lm-label" for="distrito">Distrito</label>
+                  <input class="lm-input" id="distrito" formControlName="distrito" list="distritos-pago" autocomplete="address-level3"
+                         [attr.aria-invalid]="error(datos.controls.distrito, 'distrito') ? true : null" aria-describedby="distrito-error" />
+                  <datalist id="distritos-pago">@for (d of distritos; track d) { <option [value]="d"></option> }</datalist>
+                  @if (error(datos.controls.distrito, 'distrito'); as e) { <p class="lm-error" id="distrito-error">{{ e }}</p> }
+                </div>
+                <div class="col-sm-4 lm-field">
+                  <label class="lm-label" for="provincia">Provincia</label>
+                  <input class="lm-input" id="provincia" formControlName="provincia" autocomplete="address-level2" />
+                </div>
+                <div class="col-sm-4 lm-field">
+                  <label class="lm-label" for="departamento">Departamento</label>
+                  <input class="lm-input" id="departamento" formControlName="departamento" autocomplete="address-level1" />
+                </div>
+                <div class="col-12 lm-field">
+                  <label class="lm-label" for="referencia">Referencia <span class="lm-checkout__optional">(opcional)</span></label>
+                  <input class="lm-input" id="referencia" formControlName="referencia" placeholder="Ej. Frente al parque, puerta azul" />
+                </div>
+              </div>
+            </section>
+
+            <section class="lm-card lm-checkout__section" aria-labelledby="titulo-comprobante">
+              <h2 id="titulo-comprobante" class="lm-checkout__title">Comprobante</h2>
+              <div class="lm-options" role="radiogroup" aria-labelledby="titulo-comprobante">
+                <label class="lm-option">
+                  <input type="radio" formControlName="tipoComprobante" value="BOLETA" />
+                  <span><strong>Boleta</strong><small>Para personas, con tu DNI.</small></span>
+                </label>
+                <label class="lm-option">
+                  <input type="radio" formControlName="tipoComprobante" value="FACTURA" />
+                  <span><strong>Factura</strong><small>Para empresas, con RUC.</small></span>
+                </label>
+              </div>
+              @if (esFactura()) {
+                <div class="row g-3 mt-1">
+                  <div class="col-sm-5 lm-field">
+                    <label class="lm-label" for="ruc">RUC</label>
+                    <input class="lm-input" id="ruc" formControlName="ruc" inputmode="numeric" maxlength="11"
+                           [attr.aria-invalid]="error(datos.controls.ruc, 'ruc') ? true : null" aria-describedby="ruc-error" />
+                    @if (error(datos.controls.ruc, 'ruc'); as e) { <p class="lm-error" id="ruc-error">{{ e }}</p> }
+                  </div>
+                  <div class="col-sm-7 lm-field">
+                    <label class="lm-label" for="razonSocial">Razón social</label>
+                    <input class="lm-input" id="razonSocial" formControlName="razonSocial" autocomplete="organization"
+                           [attr.aria-invalid]="error(datos.controls.razonSocial, 'razonSocial') ? true : null" aria-describedby="razon-error" />
+                    @if (error(datos.controls.razonSocial, 'razonSocial'); as e) { <p class="lm-error" id="razon-error">{{ e }}</p> }
+                  </div>
+                </div>
+              }
+            </section>
+
+            @if (errorPaso1() && datos.invalid) {
+              <div class="lm-alert lm-alert--danger" role="alert"><i class="bi bi-exclamation-circle" aria-hidden="true"></i> {{ errorPaso1() }}</div>
+            }
+            <div class="lm-checkout__nav">
+              <a routerLink="/carrito" class="lm-link"><i class="bi bi-arrow-left" aria-hidden="true"></i> Volver a la bolsa</a>
+              <button type="submit" class="lm-btn lm-btn--dark">Continuar al pago <i class="bi bi-arrow-right" aria-hidden="true"></i></button>
+            </div>
+          </form>
         } @else {
-          <div class="text-center py-5">
-            <div class="spinner-border text-brand mb-3" role="status"></div>
-            <p class="text-muted">Generando código QR...</p>
-          </div>
+          <!-- ============ Paso 2: revisar y pagar ============ -->
+          <section class="lm-card lm-checkout__review" aria-labelledby="titulo-revision">
+            <div class="lm-checkout__review-head">
+              <h2 id="titulo-revision" class="lm-checkout__title">Entrega</h2>
+              <button type="button" class="lm-btn lm-btn--link lm-btn--sm" (click)="editarDatos()">Editar</button>
+            </div>
+            @let d = datos.getRawValue();
+            <p><strong>{{ d.nombres }} {{ d.apellidos }}</strong> · DNI {{ d.dni }} · {{ d.telefono }}<br />{{ d.email }}</p>
+            <p><i class="bi bi-geo-alt" aria-hidden="true"></i> {{ d.direccion }}, {{ d.distrito }}@if (d.provincia) {, {{ d.provincia }}}@if (d.referencia) { ({{ d.referencia }})}</p>
+            <p><i class="bi bi-receipt" aria-hidden="true"></i>
+              @if (d.tipoComprobante === 'FACTURA') { Factura a {{ d.razonSocial }} (RUC {{ d.ruc }}) } @else { Boleta a nombre de {{ d.nombres }} {{ d.apellidos }} }
+            </p>
+          </section>
+
+          <form [formGroup]="pago" (ngSubmit)="pagar()" novalidate aria-labelledby="titulo-pago">
+            <section class="lm-card lm-checkout__section">
+              <h2 id="titulo-pago" class="lm-checkout__title">Método de pago</h2>
+
+              <div class="lm-sandbox" role="note" aria-labelledby="titulo-sandbox">
+                <p id="titulo-sandbox" class="lm-sandbox__title">
+                  <i class="bi bi-cone-striped" aria-hidden="true"></i> Entorno de prueba
+                </p>
+                <p class="lm-sandbox__text">{{ config().mensaje }} Usa estos datos para simular el resultado:</p>
+                @if (esTarjeta()) {
+                  <ul class="lm-sandbox__list">
+                    @for (t of config().tarjetasPrueba; track t.numero) {
+                      <li>
+                        <span><strong>{{ t.marca }}</strong> {{ formatearTarjeta(t.numero) }}</span>
+                        <span class="lm-badge" [class.lm-badge--success]="t.resultado.startsWith('APROBADO')"
+                              [class.lm-badge--danger]="!t.resultado.startsWith('APROBADO')">
+                          {{ t.resultado.startsWith('APROBADO') ? 'Aprobado' : 'Rechazado' }}
+                        </span>
+                        <button type="button" class="lm-btn lm-btn--link lm-btn--sm" (click)="usarTarjeta(t.numero)"
+                                [attr.aria-label]="'Usar tarjeta de prueba ' + t.marca + ' terminada en ' + t.numero.slice(-4)">Usar</button>
+                      </li>
+                    }
+                  </ul>
+                  <p class="lm-help">{{ config().tarjetaIndicaciones }}</p>
+                } @else {
+                  <ul class="lm-sandbox__list">
+                    <li>
+                      <span>Celular {{ config().billeteraPrueba.celular }} · código <strong>{{ config().billeteraPrueba.codigoAprobado }}</strong></span>
+                      <span class="lm-badge lm-badge--success">Aprobado</span>
+                      <button type="button" class="lm-btn lm-btn--link lm-btn--sm" (click)="usarBilletera(config().billeteraPrueba.codigoAprobado)">Usar</button>
+                    </li>
+                    <li>
+                      <span>Código <strong>{{ config().billeteraPrueba.codigoRechazado }}</strong></span>
+                      <span class="lm-badge lm-badge--danger">Rechazado</span>
+                      <button type="button" class="lm-btn lm-btn--link lm-btn--sm" (click)="usarBilletera(config().billeteraPrueba.codigoRechazado)">Usar</button>
+                    </li>
+                  </ul>
+                }
+              </div>
+
+              <div class="lm-options lm-options--4" role="radiogroup" aria-label="Método de pago">
+                @for (m of config().metodos; track m) {
+                  <label class="lm-option">
+                    <input type="radio" name="metodo" [value]="m" [checked]="metodo() === m" (change)="elegirMetodo(m)" />
+                    <span>
+                      <i class="bi" [class.bi-credit-card]="m === 'TARJETA_CREDITO'" [class.bi-credit-card-2-front]="m === 'TARJETA_DEBITO'"
+                         [class.bi-phone]="m === 'YAPE' || m === 'PLIN'" aria-hidden="true"></i>
+                      <strong>{{ etiquetaMetodo(m) }}</strong>
+                    </span>
+                  </label>
+                }
+              </div>
+
+              @if (esTarjeta()) {
+                <div class="row g-3" formGroupName="tarjeta">
+                  <div class="col-12 lm-field">
+                    <label class="lm-label" for="numero">Número de tarjeta</label>
+                    <div class="lm-input-icon lm-checkout__card">
+                      <i class="bi bi-credit-card" aria-hidden="true"></i>
+                      <input class="lm-input" id="numero" formControlName="numero" inputmode="numeric" autocomplete="cc-number"
+                             placeholder="0000 0000 0000 0000" maxlength="23" (input)="alEscribirTarjeta($event)"
+                             [attr.aria-invalid]="error(pago.controls.tarjeta.controls.numero, 'numero') ? true : null" aria-describedby="numero-error" />
+                      @if (marca()) { <span class="lm-checkout__brand">{{ marca() }}</span> }
+                    </div>
+                    @if (error(pago.controls.tarjeta.controls.numero, 'numero'); as e) { <p class="lm-error" id="numero-error">{{ e }}</p> }
+                  </div>
+                  <div class="col-12 lm-field">
+                    <label class="lm-label" for="titular">Titular</label>
+                    <input class="lm-input" id="titular" formControlName="titular" autocomplete="cc-name" placeholder="Como figura en la tarjeta"
+                           [attr.aria-invalid]="error(pago.controls.tarjeta.controls.titular, 'titular') ? true : null" aria-describedby="titular-error" />
+                    @if (error(pago.controls.tarjeta.controls.titular, 'titular'); as e) { <p class="lm-error" id="titular-error">{{ e }}</p> }
+                  </div>
+                  <div class="col-6 lm-field">
+                    <label class="lm-label" for="vencimiento">Vencimiento</label>
+                    <input class="lm-input" id="vencimiento" formControlName="vencimiento" inputmode="numeric" autocomplete="cc-exp"
+                           placeholder="MM/AA" maxlength="5" (input)="alEscribirVencimiento($event)"
+                           [attr.aria-invalid]="error(pago.controls.tarjeta.controls.vencimiento, 'vencimiento') ? true : null" aria-describedby="venc-error" />
+                    @if (error(pago.controls.tarjeta.controls.vencimiento, 'vencimiento'); as e) { <p class="lm-error" id="venc-error">{{ e }}</p> }
+                  </div>
+                  <div class="col-6 lm-field">
+                    <label class="lm-label" for="cvv">CVV</label>
+                    <input class="lm-input" id="cvv" formControlName="cvv" inputmode="numeric" autocomplete="cc-csc" maxlength="4" type="password"
+                           [attr.aria-invalid]="error(pago.controls.tarjeta.controls.cvv, 'cvv') ? true : null" aria-describedby="cvv-error" />
+                    @if (error(pago.controls.tarjeta.controls.cvv, 'cvv'); as e) { <p class="lm-error" id="cvv-error">{{ e }}</p> }
+                  </div>
+                </div>
+              } @else {
+                <div class="row g-3" formGroupName="billetera">
+                  <p class="lm-help col-12">
+                    En la app de {{ etiquetaMetodo(metodo()) }} genera un código de aprobación de 6 dígitos y escríbelo aquí.
+                  </p>
+                  <div class="col-sm-6 lm-field">
+                    <label class="lm-label" for="celular">Celular de {{ etiquetaMetodo(metodo()) }}</label>
+                    <input class="lm-input" id="celular" formControlName="celular" type="tel" inputmode="numeric" maxlength="9"
+                           [attr.aria-invalid]="error(pago.controls.billetera.controls.celular, 'celular') ? true : null" aria-describedby="celular-error" />
+                    @if (error(pago.controls.billetera.controls.celular, 'celular'); as e) { <p class="lm-error" id="celular-error">{{ e }}</p> }
+                  </div>
+                  <div class="col-sm-6 lm-field">
+                    <label class="lm-label" for="codigo">Código de aprobación</label>
+                    <input class="lm-input" id="codigo" formControlName="codigo" inputmode="numeric" maxlength="6" autocomplete="one-time-code"
+                           [attr.aria-invalid]="error(pago.controls.billetera.controls.codigo, 'codigo') ? true : null" aria-describedby="codigo-error" />
+                    @if (error(pago.controls.billetera.controls.codigo, 'codigo'); as e) { <p class="lm-error" id="codigo-error">{{ e }}</p> }
+                  </div>
+                </div>
+              }
+
+              @if (errorPago(); as e) {
+                <div id="error-pago" class="lm-alert lm-alert--danger lm-checkout__error" role="alert" tabindex="-1">
+                  <i class="bi bi-x-octagon" aria-hidden="true"></i>
+                  <div><strong>{{ e.titulo }}.</strong> {{ e.mensaje }}</div>
+                </div>
+              }
+
+              <button type="submit" class="lm-btn lm-btn--primary lm-btn--block lm-btn--lg lm-checkout__pay"
+                      [disabled]="pagando() || !puedePagar()">
+                @if (pagando()) {
+                  <span class="lm-spinner" aria-hidden="true"></span> Procesando pago…
+                } @else {
+                  <i class="bi bi-lock" aria-hidden="true"></i> Pagar @if (totalAPagar() !== null) { {{ totalAPagar() | soles }} }
+                }
+              </button>
+              <p class="lm-help lm-checkout__secure">
+                <i class="bi bi-shield-check" aria-hidden="true"></i>
+                No guardamos los datos de tu tarjeta. Al pagar se registra tu pedido y se emite tu comprobante.
+              </p>
+              <button type="button" class="lm-btn lm-btn--link lm-btn--sm" (click)="editarDatos()">
+                <i class="bi bi-arrow-left" aria-hidden="true"></i> Volver a la entrega
+              </button>
+            </section>
+          </form>
         }
       </div>
-    } @else {
-      <!-- Confirmación para PayU (ya se redirigió) -->
-      <div class="checkout-form text-center py-5">
-        <div class="confirmation-icon mb-3">
-          <i class="bi bi-credit-card-2-front-fill" style="font-size: 4rem;"></i>
-        </div>
-        <h3>Redirigiendo a PayU...</h3>
-        <p class="text-muted">Serás redirigido a la pasarela de pagos segura para completar tu compra con tarjeta.</p>
-        <p class="small text-muted">Si no eres redirigido automáticamente, <a href="#" (click)="procesarPago()">haz clic aquí</a>.</p>
-      </div>
-    }
+    </div>
   }
 </div>

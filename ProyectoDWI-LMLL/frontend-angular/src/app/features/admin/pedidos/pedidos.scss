@@ -1,0 +1,82 @@
+@use 'styles/mixins' as mx;
+
+:host {
+  display: block;
+}
+
+// Pestañas de estado (desplazables en móvil).
+.pd-tabs {
+  display: flex;
+  gap: var(--lm-space-1);
+  padding: var(--lm-space-2) var(--lm-space-3) 0;
+  overflow-x: auto;
+  border-bottom: 1px solid var(--lm-border);
+  scrollbar-width: thin;
+}
+
+.pd-tab {
+  flex-shrink: 0;
+  padding: var(--lm-space-2) var(--lm-space-3);
+  border-bottom: 2px solid transparent;
+  color: var(--lm-text-muted);
+  font-size: var(--lm-text-sm);
+  font-weight: 500;
+  text-decoration: none;
+  white-space: nowrap;
+
+  &:hover {
+    color: var(--lm-text);
+  }
+
+  &.is-active {
+    border-bottom-color: var(--lm-text);
+    color: var(--lm-text);
+    font-weight: 600;
+  }
+}
+
+.pd-codigo {
+  display: inline-flex;
+  flex-direction: column;
+  color: inherit;
+  text-decoration: none;
+
+  &:hover .adm-code {
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+}
+
+.acciones {
+  app-acciones-pedido {
+    vertical-align: middle;
+  }
+
+  // En móvil el enlace "Ver" se oculta (el código ya abre el detalle): sin acciones la fila queda casi vacía.
+  @include mx.down(md) {
+    padding-top: 0 !important;
+  }
+}
+
+.pd-flecha {
+  color: var(--lm-text-muted);
+  font-size: 0.7rem;
+
+  @include mx.up(md) {
+    display: none;
+  }
+}
+
+.pd-ocultar-movil {
+  @include mx.down(md) {
+    display: none;
+  }
+}
+
+td[data-label='Cliente'] {
+  @include mx.up(md) {
+    > span:first-child {
+      display: block;
+    }
+  }
+}

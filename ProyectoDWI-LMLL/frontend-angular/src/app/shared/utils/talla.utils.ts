@@ -1,21 +1,38 @@
-const SIZE_ORDER = ['XXS', 'XS', 'S', 'M', 'L', 'XL', 'XXL', 'XXXL', 'UNICA'];
+const ORDEN_TALLAS = ['XXS', 'XS', 'S', 'M', 'L', 'XL', 'XXL', 'XXXL', 'UNICA', 'JUNIOR'];
 
+/** Clave de comparación de una talla: sin espacios extremos, sin tildes y en mayúsculas. */
 export function normalizarTalla(talla: string): string {
-    return (talla ?? '').trim().toUpperCase();
+  return (talla ?? '')
+    .normalize('NFD')
+    .replace(/[̀-ͯ]/g, '')
+    .trim()
+    .toUpperCase();
 }
 
+/**
+ * Ordena tallas de forma natural (XS < S < M…, 28 < 30…, "35-38" < "39-42")
+ * conservando el texto original y sin duplicados.
+ */
 export function ordenarTallas(tallas: string[]): string[] {
-    return [...new Set(tallas.map(normalizarTalla).filter(Boolean))].sort((a, b) => {
-        const idxA = SIZE_ORDER.indexOf(a);
-        const idxB = SIZE_ORDER.indexOf(b);
-        if (idxA !== -1 && idxB !== -1) return idxA - idxB;
-        if (idxA !== -1) return -1;
-        if (idxB !== -1) return 1;
+  const unicas = new Map<string, string>();
+  for (const t of tallas ?? []) {
+    const clave = normalizarTalla(t);
+    if (clave && !unicas.has(clave)) unicas.set(clave, t.trim());
+  }
+  return [...unicas.entries()]
+    .sort(([a], [b]) => compararTallas(a, b))
+    .map(([, original]) => original);
+}
 
-        const numA = Number(a);
-        const numB = Number(b);
-        if (!Number.isNaN(numA) && !Number.isNaN(numB)) return numA - numB;
+function compararTallas(a: string, b: string): number {
+  const ia = ORDEN_TALLAS.indexOf(a);
+  const ib = ORDEN_TALLAS.indexOf(b);
+  if (ia !== -1 && ib !== -1) return ia - ib;
+  if (ia !== -1) return -1;
+  if (ib !== -1) return 1;
 
-        return a.localeCompare(b);
-    });
+  const na = parseFloat(a);
+  const nb = parseFloat(b);
+  if (!Number.isNaN(na) && !Number.isNaN(nb) && na !== nb) return na - nb;
+  return a.localeCompare(b, 'es');
 }

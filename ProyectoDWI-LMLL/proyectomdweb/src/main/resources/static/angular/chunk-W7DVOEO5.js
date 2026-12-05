@@ -1,0 +1,1 @@
+function t(e){return{TARJETA_CREDITO:"Tarjeta de cr\xE9dito",TARJETA_DEBITO:"Tarjeta de d\xE9bito",YAPE:"Yape",PLIN:"Plin"}[e]??e}function o(e){return{PENDIENTE:"Pendiente de pago",PAGADO:"Pagado",ENVIADO:"En camino",ENTREGADO:"Entregado",CANCELADO:"Cancelado"}[e]??e}export{t as a,o as b};

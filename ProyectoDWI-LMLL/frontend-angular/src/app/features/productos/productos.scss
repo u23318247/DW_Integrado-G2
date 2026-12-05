@@ -1,0 +1,227 @@
+@use 'styles/mixins' as mx;
+
+:host {
+  display: block;
+  padding-bottom: var(--lm-space-8);
+}
+
+// ---------- Barra de herramientas ----------
+.lm-catalog__toolbar {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: var(--lm-space-3);
+  align-items: center;
+  padding-block: var(--lm-space-4);
+  border-top: 1px solid var(--lm-border);
+  border-bottom: 1px solid var(--lm-border);
+  margin-bottom: var(--lm-space-6);
+
+  @include mx.up(lg) {
+    grid-template-columns: minmax(240px, 360px) 1fr;
+  }
+}
+
+.lm-catalog__search {
+  grid-column: 1 / -1;
+
+  @include mx.up(lg) {
+    grid-column: auto;
+  }
+}
+
+.lm-catalog__filters-btn {
+  justify-self: start;
+
+  @include mx.up(lg) {
+    display: none;
+  }
+}
+
+.lm-catalog__sort {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--lm-space-3);
+
+  .lm-select {
+    width: auto;
+    min-width: 0;
+    max-width: 210px;
+    min-height: 36px;
+    padding-block: 0.4rem;
+    font-size: var(--lm-text-sm);
+  }
+}
+
+.lm-catalog__sort-label {
+  display: none;
+  color: var(--lm-text-muted);
+  font-size: var(--lm-text-sm);
+  white-space: nowrap;
+
+  @include mx.up(sm) {
+    display: inline;
+  }
+}
+
+// ---------- Layout ----------
+.lm-catalog {
+  @include mx.up(lg) {
+    display: grid;
+    grid-template-columns: 250px minmax(0, 1fr);
+    gap: var(--lm-space-7);
+    align-items: start;
+  }
+}
+
+.lm-catalog__overlay {
+  @include mx.up(lg) {
+    display: none;
+  }
+}
+
+// ---------- Panel de filtros ----------
+.lm-filters {
+  display: flex;
+  flex-direction: column;
+
+  // Móvil/tablet: panel lateral izquierdo.
+  @include mx.down(lg) {
+    position: fixed;
+    top: 0;
+    bottom: 0;
+    left: 0;
+    z-index: var(--lm-z-sheet);
+    width: min(360px, 90vw);
+    background: var(--lm-bg);
+    visibility: hidden;
+    transform: translate3d(-100%, 0, 0);
+    transition:
+      transform var(--lm-dur-slow) var(--lm-ease),
+      visibility 0s linear var(--lm-dur-slow);
+
+    &.is-open {
+      visibility: visible;
+      transform: none;
+      box-shadow: var(--lm-shadow-lg);
+      transition-delay: 0s;
+    }
+  }
+
+  // Escritorio: barra lateral fija al hacer scroll.
+  @include mx.up(lg) {
+    position: sticky;
+    top: calc(76px + var(--lm-space-5));
+    max-height: calc(100vh - 76px - var(--lm-space-7));
+    overflow-y: auto;
+  }
+
+  &__header {
+    display: flex;
+    align-items: center;
+    gap: var(--lm-space-3);
+    padding: var(--lm-space-3) var(--lm-space-3) var(--lm-space-3) var(--lm-space-5);
+    border-bottom: 1px solid var(--lm-border);
+
+    @include mx.up(lg) {
+      padding: 0 0 var(--lm-space-3);
+    }
+  }
+
+  &__title {
+    flex: 1;
+    margin: 0;
+    font-family: var(--lm-font-body);
+    @include mx.label-caps(var(--lm-text-sm));
+  }
+
+  &__body {
+    flex: 1;
+    overflow-y: auto;
+    padding: var(--lm-space-2) var(--lm-space-5);
+
+    @include mx.up(lg) {
+      overflow: visible;
+      padding: 0;
+    }
+  }
+
+  &__group {
+    margin: 0;
+    padding: var(--lm-space-4) 0;
+    border: 0;
+    border-bottom: 1px solid var(--lm-border);
+
+    &:last-child {
+      border-bottom: 0;
+    }
+  }
+
+  // float + width 100% (como Bootstrap) evita el hueco del padding del fieldset.
+  &__legend {
+    float: left;
+    width: 100%;
+    margin-bottom: var(--lm-space-2);
+    padding: 0;
+    @include mx.label-caps(var(--lm-text-2xs));
+  }
+
+  &__range {
+    display: grid;
+    grid-template-columns: 1fr auto 1fr auto;
+    gap: var(--lm-space-2);
+    align-items: center;
+    margin-top: var(--lm-space-3);
+
+    .lm-input {
+      min-height: 36px;
+      padding: 0.4rem 0.6rem;
+      font-size: var(--lm-text-sm);
+    }
+
+    .lm-btn {
+      min-width: 36px;
+      padding: 0;
+    }
+
+    span {
+      color: var(--lm-text-muted);
+    }
+  }
+
+  &__footer {
+    padding: var(--lm-space-4) var(--lm-space-5);
+    border-top: 1px solid var(--lm-border);
+  }
+}
+
+// ---------- Resultados ----------
+.lm-catalog__results {
+  min-width: 0;
+  scroll-margin-top: calc(var(--lm-header-h) + var(--lm-space-5));
+}
+
+.lm-catalog__summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--lm-space-3);
+  margin-bottom: var(--lm-space-5);
+}
+
+.lm-catalog__count {
+  margin: 0;
+  color: var(--lm-text-muted);
+  font-family: var(--lm-font-body);
+  font-size: var(--lm-text-sm);
+  font-weight: 400;
+}
+
+.lm-catalog__chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--lm-space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}

@@ -2,8 +2,14 @@ package com.proyectomdweb.proyectomdweb.model;
 
 import jakarta.persistence.*;
 import lombok.*;
+import org.hibernate.annotations.ColumnDefault;
+
 import java.math.BigDecimal;
 
+/*
+ * Variante vendible de un producto (SKU): talla + color + marca con su propio stock.
+ * Ej.: "Polo Oversize Nike Adulto Negro" talla M -> SKU POL-OVE-NI02.
+ */
 @Entity
 @Getter
 @Setter
@@ -11,7 +17,10 @@ import java.math.BigDecimal;
 @NoArgsConstructor
 @AllArgsConstructor
 @EqualsAndHashCode(of = {"id", "codigo"})
-@Table(name = "producto_detalles")
+@Table(name = "producto_detalles", indexes = {
+    @Index(name = "idx_producto_detalles_producto", columnList = "producto_id"),
+    @Index(name = "idx_producto_detalles_stock", columnList = "stock")
+})
 public class ProductoDetalle {
 
     @Id
@@ -29,7 +38,7 @@ public class ProductoDetalle {
     @Column(unique = true, nullable = false, length = 20)
     private String codigo; // SKU
 
-    @Column(name = "imagenUrl", nullable = false, length = 255)
+    @Column(name = "imagen_url", nullable = false, length = 255)
     private String imagenUrl;
 
     @Column(nullable = false, length = 40)
@@ -44,17 +53,37 @@ public class ProductoDetalle {
     @Column(nullable = false, length = 255)
     private String descripcion;
 
-    @Column(columnDefinition = "int default 0")
-    private Integer stock;
+    //* @ColumnDefault crea el DEFAULT en la BD sin usar columnDefinition:
+    //* columnDefinition con "default" rompía el ALTER de ddl-auto=update en PostgreSQL *//
+    @ColumnDefault("0")
+    @Column(nullable = false)
+    @Builder.Default
+    private Integer stock = 0;
 
-    @Column(name = "precio_base", nullable = false)
+    @Column(name = "precio_base", nullable = false, precision = 10, scale = 2)
     private BigDecimal precioBase;
 
-    @Column(name = "precio_adicional", columnDefinition = "decimal(10,2) default 0.00")
-    private BigDecimal precioAdicional;
+    // Recargo por talla grande (XL, 36...). Precio final = precioBase + precioAdicional
+    @ColumnDefault("0.00")
+    @Column(name = "precio_adicional", nullable = false, precision = 10, scale = 2)
+    @Builder.Default
+    private BigDecimal precioAdicional = BigDecimal.ZERO;
 
     //* Control de Concurrencia: Bloqueo Optimista para prevenir venta de stock fantasma *//
     @Version
-    @Column(name = "version")
+    @ColumnDefault("0")
+    @Column(name = "version", nullable = false)
     private Long version;
+
+    //* Evita violar NOT NULL si algún flujo envía stock o recargo en null *//
+    @PrePersist
+    @PreUpdate
+    void completarValoresPorDefecto() {
+        if (stock == null) {
+            stock = 0;
+        }
+        if (precioAdicional == null) {
+            precioAdicional = BigDecimal.ZERO;
+        }
+    }
 }

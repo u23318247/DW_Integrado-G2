@@ -1,0 +1,228 @@
+<header class="adm-page-header">
+  <div>
+    <h1 class="adm-page-header__title">{{ conIndicadores ? 'Resumen del negocio' : 'Tu jornada' }}</h1>
+    <p class="adm-page-header__meta">Hoy {{ hoy | date: 'dd/MM/yyyy' }} · {{ rol }}</p>
+  </div>
+  <div class="adm-page-header__actions">
+    <button type="button" class="lm-btn lm-btn--outline lm-btn--sm" (click)="cargar()" [disabled]="cargando()">
+      <i class="bi bi-arrow-clockwise" aria-hidden="true"></i> Actualizar
+    </button>
+    @if (puede('productos.editar')) {
+      <a routerLink="/admin/productos/nuevo" class="lm-btn lm-btn--primary lm-btn--sm">
+        <i class="bi bi-plus-lg" aria-hidden="true"></i> Nuevo producto
+      </a>
+    }
+  </div>
+</header>
+
+@if (error(); as mensaje) {
+  <div class="lm-alert lm-alert--danger mb-4" role="alert">
+    <i class="bi bi-exclamation-circle" aria-hidden="true"></i>
+    <span>{{ mensaje }}</span>
+  </div>
+}
+
+<!-- Lista compacta de pedidos (se reutiliza en varios paneles) -->
+<ng-template #listaPedidos let-pagina let-vacio="vacio">
+  <ul class="adm-list">
+    @for (p of pagina?.contenido ?? []; track p.id) {
+      <li>
+        <a class="adm-list__item" [routerLink]="['/admin/pedidos', p.id]">
+          <span class="adm-list__main">
+            <span class="adm-code">{{ p.codigoSeguimiento }}</span>
+            <span class="adm-sub">{{ p.cliente?.nombre ?? 'Cliente' }} · {{ p.fecha | date: 'dd/MM HH:mm' }}</span>
+          </span>
+          <span class="adm-list__end">
+            <span class="adm-list__amount">{{ p.total | currency: 'PEN' : 'S/ ' }}</span>
+            <app-estado-pedido [estado]="p.estado" />
+          </span>
+        </a>
+      </li>
+    } @empty {
+      <li class="adm-list__empty">{{ vacio }}</li>
+    }
+  </ul>
+</ng-template>
+
+@if (cargando()) {
+  <div class="adm-kpis" aria-busy="true">
+    @for (i of [1, 2, 3, 4]; track i) {
+      <div class="adm-kpi"><span class="lm-skeleton lm-skeleton--text" style="width: 50%"></span><span class="lm-skeleton lm-skeleton--title"></span></div>
+    }
+  </div>
+  <span class="lm-visually-hidden" role="status">Cargando el panel…</span>
+} @else if (datos(); as d) {
+  @if (conIndicadores) {
+    @if (d.dashboard; as db) {
+      <section class="adm-kpis" aria-label="Indicadores">
+        <article class="adm-kpi">
+          <span class="adm-kpi__label"><i class="bi bi-cash-stack" aria-hidden="true"></i> Ventas de hoy</span>
+          <span class="adm-kpi__value" data-kpi="hoy">{{ db.ingresosHoy | currency: 'PEN' : 'S/ ' }}</span>
+          <span class="adm-kpi__hint">Cobrado hoy (IGV incluido)</span>
+        </article>
+        <article class="adm-kpi">
+          <span class="adm-kpi__label"><i class="bi bi-calendar3" aria-hidden="true"></i> Ventas del mes</span>
+          <span class="adm-kpi__value">{{ db.ingresosMesActual | currency: 'PEN' : 'S/ ' }}</span>
+          <span class="adm-kpi__hint">Histórico: {{ db.ingresosTotales | currency: 'PEN' : 'S/ ' }}</span>
+        </article>
+        <article class="adm-kpi">
+          <span class="adm-kpi__label"><i class="bi bi-receipt-cutoff" aria-hidden="true"></i> Ticket promedio</span>
+          <span class="adm-kpi__value">{{ db.ticketPromedio | currency: 'PEN' : 'S/ ' }}</span>
+          <span class="adm-kpi__hint">{{ db.ventasCobradas }} ventas cobradas</span>
+        </article>
+        <a class="adm-kpi" routerLink="/admin/pedidos" [queryParams]="{ estado: 'PAGADO' }">
+          <span class="adm-kpi__label"><i class="bi bi-box-seam" aria-hidden="true"></i> Por despachar</span>
+          <span class="adm-kpi__value">{{ db.pedidosPorEstado.PAGADO ?? 0 }}</span>
+          <span class="adm-kpi__hint">Pagados, aún sin enviar</span>
+        </a>
+        <a class="adm-kpi" [class.adm-kpi--alert]="db.stockCritico.length > 0" routerLink="/admin/inventario" [queryParams]="{ criticos: 1 }">
+          <span class="adm-kpi__label"><i class="bi bi-exclamation-triangle" aria-hidden="true"></i> Stock bajo</span>
+          <span class="adm-kpi__value">{{ db.stockCritico.length }}{{ db.stockCritico.length >= 20 ? '+' : '' }}</span>
+          <span class="adm-kpi__hint">Variantes con {{ db.umbralStockCritico }} unidades o menos</span>
+        </a>
+        <a class="adm-kpi" [class.adm-kpi--alert]="db.reclamacionesPendientes > 0" routerLink="/admin/reclamaciones" [queryParams]="{ estado: 'PENDIENTE' }">
+          <span class="adm-kpi__label"><i class="bi bi-journal-text" aria-hidden="true"></i> Reclamaciones</span>
+          <span class="adm-kpi__value">{{ db.reclamacionesPendientes }}</span>
+          <span class="adm-kpi__hint">Pendientes de respuesta</span>
+        </a>
+      </section>
+
+      <div class="adm-dash-grid">
+        <div class="adm-dash-grid__col">
+        <section class="adm-panel" aria-labelledby="t-ultimos">
+          <header class="adm-panel__header">
+            <h2 class="adm-panel__title" id="t-ultimos">Últimos pedidos</h2>
+            <a routerLink="/admin/pedidos" class="lm-link lm-link--caps">Ver todos</a>
+          </header>
+          <ng-container *ngTemplateOutlet="listaPedidos; context: { $implicit: d.ultimos, vacio: 'Aún no hay pedidos.' }" />
+        </section>
+
+        <section class="adm-panel" aria-labelledby="t-catalogo">
+          <header class="adm-panel__header">
+            <h2 class="adm-panel__title" id="t-catalogo">Catálogo y clientes</h2>
+          </header>
+          <div class="adm-panel__body">
+            <dl class="adm-dl">
+              <dt>Productos activos</dt><dd>{{ db.productosDisponibles }} de {{ db.totalProductos }}</dd>
+              <dt>Variantes (SKU)</dt><dd>{{ db.totalVariantes | number }}</dd>
+              <dt>Unidades en stock</dt><dd>{{ db.unidadesEnStock | number }}</dd>
+              <dt>Clientes</dt><dd>{{ db.totalClientes | number }}</dd>
+            </dl>
+          </div>
+          <footer class="adm-panel__footer adm-quick">
+            @if (puede('productos.ver')) {
+              <a routerLink="/admin/productos" class="lm-btn lm-btn--outline lm-btn--sm">Productos</a>
+            }
+            @if (puede('ingresos.ver')) {
+              <a routerLink="/admin/ingresos" class="lm-btn lm-btn--outline lm-btn--sm">Ingresos</a>
+            }
+          </footer>
+        </section>
+        </div>
+
+        <div class="adm-dash-grid__col">
+        <section class="adm-panel" aria-labelledby="t-estados">
+          <header class="adm-panel__header">
+            <h2 class="adm-panel__title" id="t-estados">Pedidos por estado</h2>
+            <span class="adm-sub">{{ db.totalPedidos }} en total</span>
+          </header>
+          <ul class="adm-bars">
+            @for (b of barras(); track b.estado) {
+              <li>
+                <a class="adm-bars__row" routerLink="/admin/pedidos" [queryParams]="{ estado: b.estado }">
+                  <span class="adm-bars__label">{{ etiquetaEstado[b.estado] }}</span>
+                  <span class="adm-bars__track" aria-hidden="true">
+                    <span class="adm-bars__fill" [attr.data-estado]="b.estado" [style.width.%]="b.porcentaje"></span>
+                  </span>
+                  <span class="adm-bars__value">{{ b.cantidad }}</span>
+                </a>
+              </li>
+            }
+          </ul>
+        </section>
+
+        <section class="adm-panel" aria-labelledby="t-stock">
+          <header class="adm-panel__header">
+            <h2 class="adm-panel__title" id="t-stock">Stock crítico</h2>
+            <a routerLink="/admin/inventario" [queryParams]="{ criticos: 1 }" class="lm-link lm-link--caps">Ver stock</a>
+          </header>
+          <ul class="adm-list">
+            @for (v of db.stockCritico.slice(0, 6); track v.detalleId) {
+              <li class="adm-list__item adm-list__item--static">
+                <span class="adm-list__main">
+                  <span>{{ v.producto }}</span>
+                  <span class="adm-sub">{{ v.talla }} · {{ v.color }} · <span class="adm-code">{{ v.sku }}</span></span>
+                </span>
+                <span class="lm-badge" [class.lm-badge--danger]="v.stock === 0" [class.lm-badge--warning]="v.stock > 0">{{ v.stock }} u.</span>
+              </li>
+            } @empty {
+              <li class="adm-list__empty">Todo el stock está por encima de {{ db.umbralStockCritico }} unidades.</li>
+            }
+          </ul>
+        </section>
+        </div>
+      </div>
+    }
+  } @else {
+    <section class="adm-kpis" aria-label="Indicadores">
+      <a class="adm-kpi" routerLink="/admin/pedidos" [queryParams]="{ estado: 'PAGADO' }">
+        <span class="adm-kpi__label"><i class="bi bi-box-seam" aria-hidden="true"></i> Por despachar</span>
+        <span class="adm-kpi__value" data-kpi="por-despachar">{{ d.porDespachar?.totalElementos ?? 0 }}</span>
+        <span class="adm-kpi__hint">{{ esAlmacen ? 'Pedidos pagados para alistar' : 'Listos para salir a reparto' }}</span>
+      </a>
+      @if (esAlmacen) {
+        <a class="adm-kpi" [class.adm-kpi--alert]="(d.criticos?.length ?? 0) > 0" routerLink="/admin/inventario" [queryParams]="{ criticos: 1 }">
+          <span class="adm-kpi__label"><i class="bi bi-exclamation-triangle" aria-hidden="true"></i> Stock bajo</span>
+          <span class="adm-kpi__value">{{ d.criticos?.length ?? 0 }}</span>
+          <span class="adm-kpi__hint">Variantes por reabastecer</span>
+        </a>
+      } @else {
+        <a class="adm-kpi" routerLink="/admin/pedidos" [queryParams]="{ estado: 'ENVIADO' }">
+          <span class="adm-kpi__label"><i class="bi bi-truck" aria-hidden="true"></i> En camino</span>
+          <span class="adm-kpi__value" data-kpi="en-camino">{{ d.enCamino?.totalElementos ?? 0 }}</span>
+          <span class="adm-kpi__hint">Entrégalos con el PIN del cliente</span>
+        </a>
+      }
+    </section>
+
+    <div class="adm-dash-grid adm-dash-grid--half">
+      <section class="adm-panel" aria-labelledby="t-despachar">
+        <header class="adm-panel__header">
+          <h2 class="adm-panel__title" id="t-despachar">Por despachar</h2>
+          <a routerLink="/admin/pedidos" [queryParams]="{ estado: 'PAGADO' }" class="lm-link lm-link--caps">Ver todos</a>
+        </header>
+        <ng-container *ngTemplateOutlet="listaPedidos; context: { $implicit: d.porDespachar, vacio: 'No hay pedidos por despachar.' }" />
+      </section>
+
+      @if (esAlmacen) {
+        <section class="adm-panel" aria-labelledby="t-stock2">
+          <header class="adm-panel__header">
+            <h2 class="adm-panel__title" id="t-stock2">Stock crítico</h2>
+            <a routerLink="/admin/inventario" [queryParams]="{ criticos: 1 }" class="lm-link lm-link--caps">Reabastecer</a>
+          </header>
+          <ul class="adm-list">
+            @for (v of (d.criticos ?? []).slice(0, 8); track v.detalleId) {
+              <li class="adm-list__item adm-list__item--static">
+                <span class="adm-list__main">
+                  <span>{{ v.producto }}</span>
+                  <span class="adm-sub">{{ v.talla }} · {{ v.color }} · <span class="adm-code">{{ v.sku }}</span></span>
+                </span>
+                <span class="lm-badge" [class.lm-badge--danger]="v.stock === 0" [class.lm-badge--warning]="v.stock > 0">{{ v.stock }} u.</span>
+              </li>
+            } @empty {
+              <li class="adm-list__empty">No hay variantes con stock bajo.</li>
+            }
+          </ul>
+        </section>
+      } @else {
+        <section class="adm-panel" aria-labelledby="t-camino">
+          <header class="adm-panel__header">
+            <h2 class="adm-panel__title" id="t-camino">En camino</h2>
+            <a routerLink="/admin/pedidos" [queryParams]="{ estado: 'ENVIADO' }" class="lm-link lm-link--caps">Ver todos</a>
+          </header>
+          <ng-container *ngTemplateOutlet="listaPedidos; context: { $implicit: d.enCamino, vacio: 'No tienes pedidos en camino.' }" />
+        </section>
+      }
+    </div>
+  }
+}

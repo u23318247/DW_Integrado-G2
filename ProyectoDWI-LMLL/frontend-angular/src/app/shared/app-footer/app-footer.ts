@@ -1,56 +1,48 @@
-import { Component, inject, PLATFORM_ID, afterNextRender, Renderer2 } from '@angular/core';
-import { CommonModule } from '@angular/common';
+import { Component, inject, signal } from '@angular/core';
+import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
-import { isPlatformBrowser } from '@angular/common';
 import { AuthService } from '../../services/auth.service';
+import { MonedaService } from '../../services/moneda.service';
+import { ThemeService } from '../../services/theme.service';
+import { ToastService } from '../../services/toast.service';
 
 @Component({
   selector: 'app-footer',
-  standalone: true,
-  imports: [CommonModule, RouterLink],
+  imports: [RouterLink, FormsModule],
   templateUrl: './app-footer.html',
-  styleUrl: './app-footer.scss'
+  styleUrl: './app-footer.scss',
 })
 export class AppFooter {
-  readonly curso = 'Desarrollo Web Integrado';
-  readonly anio = 2026;
-  readonly estudiante = 'Antonela Jaimes';
+  protected readonly auth = inject(AuthService);
+  protected readonly theme = inject(ThemeService);
+  protected readonly moneda = inject(MonedaService);
+  private readonly toast = inject(ToastService);
 
-  esModoOscuro = true;
+  protected readonly anio = new Date().getFullYear();
+  protected readonly correo = signal('');
+  protected readonly errorCorreo = signal('');
 
-  private platformId = inject(PLATFORM_ID);
-  private renderer = inject(Renderer2);
+  protected readonly redes = [
+    { nombre: 'Instagram', icono: 'instagram', url: 'https://www.instagram.com/' },
+    { nombre: 'TikTok', icono: 'tiktok', url: 'https://www.tiktok.com/' },
+    { nombre: 'Facebook', icono: 'facebook', url: 'https://www.facebook.com/' },
+    { nombre: 'WhatsApp', icono: 'whatsapp', url: 'https://wa.me/51999999999' },
+  ];
 
-  constructor(public authService: AuthService) {
-    // Inicializar tema desde localStorage solo en browser después de hidratación
-    if (isPlatformBrowser(this.platformId)) {
-      afterNextRender(() => {
-        const savedTheme = localStorage.getItem('lmll-theme');
-        if (savedTheme) {
-          this.esModoOscuro = savedTheme === 'dark';
-          this.aplicarTema();
-        }
-      });
+  protected suscribirse(evento: Event): void {
+    evento.preventDefault();
+    const correo = this.correo().trim();
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(correo)) {
+      this.errorCorreo.set('Ingresa un correo válido, por ejemplo nombre@correo.com');
+      return;
     }
+    this.errorCorreo.set('');
+    this.correo.set('');
+    this.toast.exito('¡Listo! Te avisaremos de los nuevos drops del Club LMLL.');
   }
 
-  alternarTema(): void {
-    this.esModoOscuro = !this.esModoOscuro;
-    this.aplicarTema();
-  }
-
-  private aplicarTema(): void {
-    if (!isPlatformBrowser(this.platformId)) return;
-
-    const body = document.body;
-    if (this.esModoOscuro) {
-      this.renderer.removeClass(body, 'theme-light');
-      this.renderer.addClass(body, 'theme-dark');
-      localStorage.setItem('lmll-theme', 'dark');
-    } else {
-      this.renderer.removeClass(body, 'theme-dark');
-      this.renderer.addClass(body, 'theme-light');
-      localStorage.setItem('lmll-theme', 'light');
-    }
+  protected cerrarSesion(): void {
+    this.auth.logout();
+    this.toast.info('Cerraste sesión. ¡Vuelve pronto!');
   }
 }

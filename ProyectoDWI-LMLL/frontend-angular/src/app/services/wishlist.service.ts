@@ -1,46 +1,38 @@
-import { Injectable, inject, signal, computed, Signal } from '@angular/core';
+import { Injectable, inject, signal, computed } from '@angular/core';
 import { ConfigService } from './config.service';
-import { Producto } from '../models';
 
+/**
+ * Favoritos del visitante (IDs de producto en localStorage `llama_wishlist_ids`).
+ * El catálogo los muestra con `/productos?favoritos=1`.
+ */
 @Injectable({ providedIn: 'root' })
 export class WishlistService {
   private readonly config = inject(ConfigService);
 
   private readonly _ids = signal<number[]>(this.leerIds());
-  private _catalogoProductos: Signal<Producto[]> = signal<Producto[]>([]);
 
   readonly ids = this._ids.asReadonly();
+  readonly idsSet = computed(() => new Set(this._ids()));
   readonly total = computed(() => this._ids().length);
+  /** Alias de `total` (compatibilidad). */
   readonly totalFavoritos = this.total;
 
-  readonly productos = computed<Producto[]>(() => {
-    const idsSet = new Set(this._ids());
-    return this._catalogoProductos().filter(
-      (p) => p.id !== undefined && idsSet.has(p.id)
-    );
-  });
-
-  conectarCatalogo(productosSignal: Signal<Producto[]>): void {
-    this._catalogoProductos = productosSignal;
-  }
-
-  toggle(productoId: number): void {
+  /** Agrega o quita un producto. Devuelve true si quedó en favoritos. */
+  toggle(productoId: number): boolean {
     const actual = this._ids();
-    const siguiente = actual.includes(productoId)
-      ? actual.filter((id) => id !== productoId)
-      : [...actual, productoId];
-
+    const estaba = actual.includes(productoId);
+    const siguiente = estaba ? actual.filter((id) => id !== productoId) : [...actual, productoId];
     this._ids.set(siguiente);
     this.guardarIds(siguiente);
+    return !estaba;
   }
 
   tiene(productoId: number): boolean {
-    return this._ids().includes(productoId);
+    return this.idsSet().has(productoId);
   }
 
   esFavorito(productoId: number | undefined): boolean {
-    if (productoId === undefined) return false;
-    return this.tiene(productoId);
+    return productoId !== undefined && this.tiene(productoId);
   }
 
   limpiar(): void {
@@ -51,11 +43,8 @@ export class WishlistService {
   private leerIds(): number[] {
     try {
       const raw = localStorage.getItem(this.config.storageKeys.wishlist);
-      if (!raw) return [];
-      const parsed = JSON.parse(raw);
-      return Array.isArray(parsed)
-        ? parsed.filter((x): x is number => typeof x === 'number')
-        : [];
+      const parsed = raw ? JSON.parse(raw) : [];
+      return Array.isArray(parsed) ? parsed.filter((x): x is number => typeof x === 'number') : [];
     } catch {
       return [];
     }

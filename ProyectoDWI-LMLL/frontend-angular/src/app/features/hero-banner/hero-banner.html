@@ -1,57 +1,56 @@
-<section class="hero-fashion">
-  <div class="hero-fashion__overlay">
-    <div class="container hero-fashion__content">
-      <div class="row align-items-center gy-4">
-        <div class="col-lg-7">
-          <span class="hero-fashion__badge">
-            <i class="bi bi-stars me-1 text-gold"></i> ALTA SASTRERÍA &bull; COLECCIÓN ELEGANTE 2026
-          </span>
-          <h2 class="hero-fashion__title brand-font">
-            Elegancia Atemporal, Confección Fina & Tejidos Nobles
-          </h2>
-          <p class="hero-fashion__subtitle">
-            Descubre nuestra línea exclusiva de trajes sastreros, blazers de corte italiano, vestidos de gala, camisas de algodón pima 100/2, abrigos de paño y calzado de cuero genuino hecho en el Perú.
-          </p>
-
-          <div class="d-flex flex-wrap align-items-center gap-3 pt-2">
-            <button type="button" class="btn btn-brand btn-lg d-inline-flex align-items-center gap-2" (click)="onVerCatalogo()">
-              <span>Explorar Colección de Gala</span>
-              <i class="bi bi-arrow-right"></i>
-            </button>
-            <a routerLink="/productos" class="btn btn-outline-light btn-lg">
-              Ver Catálogo Completo
+<section class="lm-hero" aria-roledescription="carrusel" aria-label="Destacados de la temporada"
+         (mouseenter)="pausar(true)" (mouseleave)="pausar(false)"
+         (focusin)="pausar(true)" (focusout)="pausar(false)" (keydown)="alTeclear($event)">
+  <div class="lm-hero__track" aria-live="off">
+    @for (d of diapositivas; track d.imagen; let i = $index) {
+      <div class="lm-hero__slide" [class.is-active]="i === actual()" role="group" aria-roledescription="diapositiva"
+           [attr.aria-label]="(i + 1) + ' de ' + diapositivas.length" [attr.aria-hidden]="i !== actual()"
+           [attr.inert]="i === actual() ? null : ''">
+        <img class="lm-hero__img" [src]="d.imagen" [alt]="d.alt" [style.object-position]="d.foco"
+             [attr.loading]="i === 0 ? 'eager' : 'lazy'" [attr.fetchpriority]="i === 0 ? 'high' : null" />
+        <div class="lm-hero__shade" aria-hidden="true"></div>
+        <div class="container lm-hero__content">
+          <p class="lm-hero__eyebrow">{{ d.eyebrow }}</p>
+          @if (i === 0) {
+            <h1 class="lm-hero__title">{{ d.titulo }}</h1>
+          } @else {
+            <h2 class="lm-hero__title">{{ d.titulo }}</h2>
+          }
+          <p class="lm-hero__text">{{ d.texto }}</p>
+          <div class="lm-hero__ctas">
+            <a class="lm-btn lm-btn--light lm-btn--lg" routerLink="/productos" [queryParams]="d.cta.query ?? null">
+              {{ d.cta.texto }} <i class="bi bi-arrow-right" aria-hidden="true"></i>
+            </a>
+            <a class="lm-hero__secondary" routerLink="/productos" [queryParams]="d.secundario.query ?? null">
+              {{ d.secundario.texto }}
             </a>
           </div>
         </div>
-
-        <div class="col-lg-5 d-none d-lg-block">
-          <div class="hero-fashion__cards">
-            <div class="highlight-card">
-              <span class="icon">🇵🇪</span>
-              <div>
-                <strong>Alta Sastrería Nacional</strong>
-                <small>Algodón Pima 100/2 y Lana de Alpaca Premium</small>
-              </div>
-            </div>
-
-            <div class="highlight-card">
-              <span class="icon">👔</span>
-              <div>
-                <strong>Corte y Ajuste a la Medida</strong>
-                <small>Patronaje sastrero y acabados a mano</small>
-              </div>
-            </div>
-
-            <div class="highlight-card">
-              <span class="icon">✨</span>
-              <div>
-                <strong>Garantía de Excelencia</strong>
-                <small>Asesoría personalizada y cambios sin costo</small>
-              </div>
-            </div>
-          </div>
-        </div>
       </div>
+    }
+  </div>
+
+  <div class="container lm-hero__controls">
+    <div class="lm-hero__dots">
+      @for (d of diapositivas; track d.imagen; let i = $index) {
+        <button type="button" class="lm-hero__dot" [class.is-active]="i === actual()" (click)="ir(i)"
+                [attr.aria-label]="'Ver diapositiva ' + (i + 1) + ': ' + d.titulo"
+                [attr.aria-current]="i === actual() ? 'true' : null">
+          <span class="lm-hero__dot-bar" [class.is-running]="i === actual() && reproduciendo() && !enPausa()"></span>
+        </button>
+      }
+    </div>
+    <div class="lm-hero__arrows">
+      <button type="button" class="lm-hero__arrow" (click)="alternarReproduccion()"
+              [attr.aria-label]="reproduciendo() ? 'Pausar carrusel' : 'Reproducir carrusel'">
+        <i class="bi" [class.bi-pause]="reproduciendo()" [class.bi-play]="!reproduciendo()" aria-hidden="true"></i>
+      </button>
+      <button type="button" class="lm-hero__arrow" (click)="anterior()" aria-label="Diapositiva anterior">
+        <i class="bi bi-arrow-left" aria-hidden="true"></i>
+      </button>
+      <button type="button" class="lm-hero__arrow" (click)="siguiente()" aria-label="Diapositiva siguiente">
+        <i class="bi bi-arrow-right" aria-hidden="true"></i>
+      </button>
     </div>
   </div>
 </section>

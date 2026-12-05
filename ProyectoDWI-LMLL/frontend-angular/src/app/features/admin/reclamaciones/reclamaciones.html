@@ -1,0 +1,135 @@
+<header class="adm-page-header">
+  <div>
+    <h1 class="adm-page-header__title">Libro de reclamaciones</h1>
+    <p class="adm-page-header__meta">{{ lista().length }} registros · respuesta en un plazo máximo de 15 días hábiles</p>
+  </div>
+  <div class="adm-page-header__actions">
+    <button type="button" class="lm-btn lm-btn--outline lm-btn--sm" (click)="cargar()" [disabled]="cargando()">
+      <i class="bi bi-arrow-clockwise" aria-hidden="true"></i> Actualizar
+    </button>
+  </div>
+</header>
+
+<div class="rc-grid">
+  <section class="adm-panel rc-lista" aria-label="Reclamaciones">
+    <nav class="rc-tabs" aria-label="Filtrar por estado">
+      <button type="button" class="rc-tab" [class.is-active]="!estado()" [attr.aria-pressed]="!estado()" (click)="filtrar('')">Todas</button>
+      @for (e of estados; track e) {
+        <button type="button" class="rc-tab" [class.is-active]="estado() === e" [attr.aria-pressed]="estado() === e" (click)="filtrar(e)">
+          {{ etiqueta[e] }}
+        </button>
+      }
+    </nav>
+    <div class="adm-toolbar">
+      <label class="adm-field adm-toolbar__grow">
+        <span>Buscar</span>
+        <span class="lm-input-icon">
+          <i class="bi bi-search" aria-hidden="true"></i>
+          <input class="lm-input" type="search" [value]="texto()" (input)="texto.set($any($event.target).value)"
+                 placeholder="Código, nombre, documento o correo" aria-label="Buscar reclamaciones" />
+        </span>
+      </label>
+    </div>
+
+    @if (error(); as mensaje) {
+      <div class="lm-alert lm-alert--danger m-3" role="alert">
+        <i class="bi bi-exclamation-circle" aria-hidden="true"></i>
+        <span class="flex-grow-1">{{ mensaje }}</span>
+        <button type="button" class="lm-btn lm-btn--link" (click)="cargar()">Reintentar</button>
+      </div>
+    } @else if (cargando() && !lista().length) {
+      <div class="adm-table-empty" role="status"><span class="lm-spinner" aria-hidden="true"></span> Cargando…</div>
+    } @else {
+      <ul class="rc-items" [attr.aria-busy]="cargando()">
+        @for (r of filtradas(); track r.id) {
+          <li>
+            <button type="button" class="rc-item" [class.is-selected]="r.id === seleccionadaId()" (click)="seleccionar(r.id)"
+                    [attr.aria-current]="r.id === seleccionadaId() ? 'true' : null" [attr.data-codigo]="r.codigoReclamo">
+              <span class="rc-item__top">
+                <span class="adm-code">{{ r.codigoReclamo }}</span>
+                <app-estado-reclamacion [estado]="r.estado" />
+              </span>
+              <span class="rc-item__nombre">{{ r.nombresApellidos }}</span>
+              <span class="adm-sub rc-item__desc">{{ r.tipo === 'QUEJA' ? 'Queja' : 'Reclamo' }} · {{ r.descripcionBien }}</span>
+              <span class="adm-sub">
+                {{ r.fechaRegistro | date: 'dd/MM/yyyy' }}
+                @if (vencida(r)) { · <strong class="rc-vencida">Plazo vencido</strong> }
+              </span>
+            </button>
+          </li>
+        } @empty {
+          <li class="adm-table-empty">{{ estado() || texto() ? 'No hay registros con estos filtros.' : 'Aún no hay reclamaciones registradas.' }}</li>
+        }
+      </ul>
+    }
+  </section>
+
+  <section class="adm-panel rc-detalle" aria-labelledby="rc-detalle-t" #detalle tabindex="-1">
+    @if (seleccionada(); as r) {
+      <header class="adm-panel__header">
+        <h2 class="adm-panel__title" id="rc-detalle-t">
+          {{ r.tipo === 'QUEJA' ? 'Queja' : 'Reclamo' }} <span class="adm-code">{{ r.codigoReclamo }}</span>
+        </h2>
+        <app-estado-reclamacion [estado]="r.estado" />
+      </header>
+      <div class="adm-panel__body">
+        <p class="rc-plazo" [class.is-vencida]="vencida(r)">
+          <i class="bi bi-calendar-event" aria-hidden="true"></i>
+          <span>
+            Registrado el {{ r.fechaRegistro | date: 'dd/MM/yyyy HH:mm' }} · responder hasta el {{ vence(r) | date: 'dd/MM/yyyy' }}
+            @if (vencida(r)) { (plazo vencido) }
+          </span>
+        </p>
+
+        <h3 class="rc-subtitulo">Consumidor</h3>
+        <dl class="adm-dl">
+          <dt>Nombre</dt><dd>{{ r.nombresApellidos }}</dd>
+          <dt>{{ r.tipoDocumento }}</dt><dd>{{ r.numeroDocumento }}</dd>
+          <dt>Correo</dt><dd><a [href]="'mailto:' + r.email">{{ r.email }}</a></dd>
+          <dt>Teléfono</dt><dd>{{ r.telefono || '—' }}</dd>
+          <dt>Dirección</dt><dd>{{ r.direccion || '—' }}</dd>
+        </dl>
+
+        <h3 class="rc-subtitulo">Bien contratado</h3>
+        <dl class="adm-dl">
+          <dt>Tipo</dt><dd>{{ r.tipoBien === 'SERVICIO' ? 'Servicio' : 'Producto' }}</dd>
+          <dt>Descripción</dt><dd>{{ r.descripcionBien }}</dd>
+          <dt>Monto reclamado</dt><dd>{{ r.montoReclamado != null ? (r.montoReclamado | currency: 'PEN' : 'S/ ') : '—' }}</dd>
+        </dl>
+
+        <h3 class="rc-subtitulo">Detalle</h3>
+        <p class="rc-texto">{{ r.detalleReclamo }}</p>
+        <h3 class="rc-subtitulo">Pedido del consumidor</h3>
+        <p class="rc-texto">{{ r.pedidoConsumidor }}</p>
+
+        <form class="rc-respuesta" [formGroup]="form" (ngSubmit)="guardar()" novalidate>
+          <h3 class="rc-subtitulo">Respuesta del proveedor</h3>
+          <label class="adm-field">
+            <span>Estado</span>
+            <select class="lm-select" formControlName="estado">
+              @for (e of estados; track e) { <option [value]="e">{{ etiqueta[e] }}</option> }
+            </select>
+          </label>
+          <label class="adm-field mt-3">
+            <span>Respuesta {{ form.controls.estado.value === 'ATENDIDO' ? '(obligatoria para atender)' : '(opcional)' }}</span>
+            <textarea class="lm-textarea" formControlName="respuesta" rows="5" maxlength="3000"
+                      placeholder="Ej.: Coordinamos el cambio de la prenda el 10/12. Te escribimos al correo registrado."
+                      [attr.aria-invalid]="errorRespuesta() ? true : null" aria-describedby="rc-respuesta-e"></textarea>
+          </label>
+          <p class="lm-help mt-1 mb-0">{{ form.controls.respuesta.value.length }}/3000</p>
+          @if (errorRespuesta(); as e) { <p class="lm-error mt-1" id="rc-respuesta-e" role="alert">{{ e }}</p> }
+          <div class="rc-respuesta__acciones">
+            <button type="submit" class="lm-btn lm-btn--primary lm-btn--sm" [disabled]="guardando() || form.pristine">
+              @if (guardando()) { <span class="lm-spinner" aria-hidden="true"></span> } Guardar respuesta
+            </button>
+          </div>
+        </form>
+      </div>
+    } @else {
+      <div class="adm-table-empty">
+        <i class="bi bi-journal-text d-block mb-2 fs-3" aria-hidden="true"></i>
+        Elige un registro para ver el detalle y responder.
+      </div>
+    }
+  </section>
+</div>

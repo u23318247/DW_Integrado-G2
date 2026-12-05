@@ -1,0 +1,211 @@
+@let f = filtros();
+<div class="container">
+  <!-- Cabecera -->
+  <header class="lm-page-header">
+    <nav aria-label="Ruta de navegación">
+      <ol class="lm-breadcrumb">
+        <li><a routerLink="/">Inicio</a></li>
+        @if (categoriaActual(); as cat) {
+          <li><a routerLink="/productos">Colección</a></li>
+          <li aria-current="page">{{ cat.nombre }}</li>
+        } @else {
+          <li aria-current="page">Colección</li>
+        }
+      </ol>
+    </nav>
+    <h1 class="lm-page-header__title">{{ titulo() }}</h1>
+    <p class="lm-page-header__meta">{{ descripcion() }}</p>
+  </header>
+
+  <!-- Barra de herramientas -->
+  <div class="lm-catalog__toolbar">
+    <form class="lm-catalog__search" role="search" (submit)="buscar($event)">
+      <label for="buscar-catalogo" class="lm-visually-hidden">Buscar en la colección</label>
+      <div class="lm-input-icon">
+        <i class="bi bi-search" aria-hidden="true"></i>
+        <input id="buscar-catalogo" class="lm-input" type="search" placeholder="Buscar en la colección"
+               [value]="textoBusqueda()" (input)="textoBusqueda.set(valor($event))" />
+      </div>
+    </form>
+
+    <button type="button" class="lm-btn lm-btn--outline lm-btn--sm lm-catalog__filters-btn" (click)="filtrosAbiertos.set(true)"
+            aria-controls="panel-filtros" [attr.aria-expanded]="filtrosAbiertos()">
+      <i class="bi bi-sliders2" aria-hidden="true"></i> Filtros
+      @if (cantidadFiltros()) {
+        <span class="lm-badge lm-badge--brand">{{ cantidadFiltros() }}</span>
+      }
+    </button>
+
+    <div class="lm-catalog__sort">
+      <label for="orden-catalogo" class="lm-catalog__sort-label">Ordenar por</label>
+      <select id="orden-catalogo" class="lm-select" (change)="ordenar(valor($event))">
+        @for (o of ordenes; track o.valor) {
+          <option [value]="o.valor" [selected]="o.valor === f.orden">{{ o.etiqueta }}</option>
+        }
+      </select>
+    </div>
+  </div>
+
+  <div class="lm-catalog">
+    <!-- Filtros: barra lateral en escritorio, panel deslizable en móvil -->
+    <div class="lm-overlay lm-catalog__overlay" [class.is-open]="filtrosAbiertos()" (click)="filtrosAbiertos.set(false)"
+         aria-hidden="true"></div>
+    <aside id="panel-filtros" class="lm-filters" [class.is-open]="filtrosAbiertos()" aria-labelledby="titulo-filtros"
+           [attr.role]="esEscritorio() ? null : 'dialog'" [attr.aria-modal]="esEscritorio() ? null : 'true'"
+           [attr.inert]="esEscritorio() || filtrosAbiertos() ? null : ''"
+           [appFocusTrap]="!esEscritorio() && filtrosAbiertos()">
+      <div class="lm-filters__header">
+        <h2 id="titulo-filtros" class="lm-filters__title">Filtros</h2>
+        @if (cantidadFiltros()) {
+          <button type="button" class="lm-btn lm-btn--link lm-btn--sm" (click)="limpiarFiltros()">Limpiar todo</button>
+        }
+        <button type="button" class="lm-icon-btn d-lg-none" (click)="filtrosAbiertos.set(false)" aria-label="Cerrar filtros"
+                data-autofocus>
+          <i class="bi bi-x-lg" aria-hidden="true"></i>
+        </button>
+      </div>
+
+      <div class="lm-filters__body">
+        <!-- Género -->
+        <fieldset class="lm-filters__group">
+          <legend class="lm-filters__legend">Género</legend>
+          <label class="lm-check">
+            <input type="radio" name="genero" [checked]="!f.genero" (change)="aplicar({ genero: '' })" /> Todos
+          </label>
+          @for (g of generos; track g.valor) {
+            <label class="lm-check">
+              <input type="radio" name="genero" [checked]="f.genero === g.valor" (change)="aplicar({ genero: g.valor })" />
+              {{ g.etiqueta }}
+            </label>
+          }
+        </fieldset>
+
+        <!-- Categoría -->
+        <fieldset class="lm-filters__group">
+          <legend class="lm-filters__legend">Categoría</legend>
+          <label class="lm-check">
+            <input type="radio" name="categoria" [checked]="!f.categoria" (change)="aplicar({ categoria: '' })" />
+            Todas <span class="lm-check__count">{{ conteoCategorias().total }}</span>
+          </label>
+          @for (c of categorias(); track c.id) {
+            <label class="lm-check">
+              <input type="radio" name="categoria" [checked]="f.categoria === c.slug" (change)="aplicar({ categoria: c.slug })" />
+              {{ c.nombre }} <span class="lm-check__count">{{ conteoCategorias().porSlug.get(c.slug) ?? 0 }}</span>
+            </label>
+          }
+        </fieldset>
+
+        <!-- Precio -->
+        <fieldset class="lm-filters__group">
+          <legend class="lm-filters__legend">Precio</legend>
+          <label class="lm-check">
+            <input type="radio" name="precio" [checked]="f.min === null && f.max === null" (change)="elegirRango(null, null)" />
+            Todos los precios
+          </label>
+          @for (r of rangos; track r.etiqueta) {
+            <label class="lm-check">
+              <input type="radio" name="precio" [checked]="rangoActivo(r.min, r.max)" (change)="elegirRango(r.min, r.max)" />
+              {{ r.etiqueta }}
+            </label>
+          }
+          <form class="lm-filters__range" (submit)="aplicarPrecioPersonalizado($event)">
+            <div>
+              <label for="precio-min" class="lm-visually-hidden">Precio mínimo en soles</label>
+              <input id="precio-min" class="lm-input" type="number" min="0" inputmode="numeric" placeholder="Mín."
+                     [value]="precioMin()" (input)="precioMin.set(valor($event))" />
+            </div>
+            <span aria-hidden="true">–</span>
+            <div>
+              <label for="precio-max" class="lm-visually-hidden">Precio máximo en soles</label>
+              <input id="precio-max" class="lm-input" type="number" min="0" inputmode="numeric" placeholder="Máx."
+                     [value]="precioMax()" (input)="precioMax.set(valor($event))" />
+            </div>
+            <button type="submit" class="lm-btn lm-btn--outline lm-btn--sm" aria-label="Aplicar rango de precio">
+              <i class="bi bi-arrow-right" aria-hidden="true"></i>
+            </button>
+          </form>
+        </fieldset>
+
+        <!-- Otros -->
+        <fieldset class="lm-filters__group">
+          <legend class="lm-filters__legend">Mostrar</legend>
+          <label class="lm-check">
+            <input type="checkbox" [checked]="f.disponible" (change)="aplicar({ disponible: !f.disponible })" />
+            Solo con stock
+          </label>
+          <label class="lm-check">
+            <input type="checkbox" [checked]="f.favoritos" (change)="aplicar({ favoritos: !f.favoritos })" />
+            Mis favoritos <span class="lm-check__count">{{ totalFavoritos() }}</span>
+          </label>
+        </fieldset>
+      </div>
+
+      <div class="lm-filters__footer d-lg-none">
+        <button type="button" class="lm-btn lm-btn--dark lm-btn--block" (click)="filtrosAbiertos.set(false)">
+          Ver {{ pagina().total }} {{ pagina().total === 1 ? 'producto' : 'productos' }}
+        </button>
+      </div>
+    </aside>
+
+    <!-- Resultados -->
+    <section class="lm-catalog__results" aria-labelledby="titulo-resultados" #resultados>
+      <div class="lm-catalog__summary">
+        <h2 id="titulo-resultados" class="lm-catalog__count" aria-live="polite">
+          @if (cargando()) {
+            Cargando productos…
+          } @else {
+            {{ pagina().total }} {{ pagina().total === 1 ? 'producto' : 'productos' }}
+          }
+        </h2>
+        @if (chips().length) {
+          <ul class="lm-catalog__chips" aria-label="Filtros aplicados">
+            @for (chip of chips(); track chip.etiqueta) {
+              <li>
+                <button type="button" class="lm-chip" (click)="aplicar(chip.quitar)" [attr.aria-label]="'Quitar filtro ' + chip.etiqueta">
+                  {{ chip.etiqueta }} <i class="bi bi-x" aria-hidden="true"></i>
+                </button>
+              </li>
+            }
+          </ul>
+        }
+      </div>
+
+      @if (cargando()) {
+        <ul class="lm-product-grid lm-product-grid--3" aria-busy="true">
+          @for (s of esqueletos; track $index) {
+            <li><app-product-card-skeleton /></li>
+          }
+        </ul>
+      } @else if (error() && !pagina().total) {
+        <app-empty-state icono="wifi-off" titulo="No pudimos cargar la colección" [mensaje]="error() ?? ''" rol="alert">
+          <button type="button" class="lm-btn lm-btn--dark" (click)="reintentar()">
+            Reintentar
+          </button>
+        </app-empty-state>
+      } @else if (!pagina().total) {
+        @if (f.favoritos && !totalFavoritos()) {
+          <app-empty-state icono="heart" titulo="Aún no tienes favoritos"
+                           mensaje="Toca el corazón de cualquier prenda para guardarla aquí.">
+            <a routerLink="/productos" class="lm-btn lm-btn--dark">Explorar la colección</a>
+          </app-empty-state>
+        } @else {
+          <app-empty-state icono="search" titulo="No encontramos prendas con esos filtros"
+                           mensaje="Prueba con otra búsqueda o quita algunos filtros.">
+            <button type="button" class="lm-btn lm-btn--dark" (click)="limpiarFiltros()">Limpiar filtros</button>
+          </app-empty-state>
+        }
+      } @else {
+        <ul class="lm-product-grid lm-product-grid--3">
+          @for (p of pagina().items; track p.id; let i = $index) {
+            <li><app-product-card [producto]="p" [prioridad]="i < 3" (vistaRapida)="vistaRapida.set($event)" /></li>
+          }
+        </ul>
+        <app-pagination [pagina]="pagina().pagina" [totalPaginas]="pagina().totalPaginas" (cambiar)="irAPagina($event)" />
+      }
+    </section>
+  </div>
+</div>
+
+@if (vistaRapida(); as producto) {
+  <app-product-modal [producto]="producto" (cerrar)="vistaRapida.set(null)" />
+}

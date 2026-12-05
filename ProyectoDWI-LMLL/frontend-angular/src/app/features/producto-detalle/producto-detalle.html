@@ -1,0 +1,278 @@
+<div class="container lm-pdp-page">
+  @switch (estado()) {
+    @case ('cargando') {
+      <div class="lm-pdp" aria-busy="true" aria-label="Cargando producto">
+        <div class="lm-pdp__gallery"><span class="lm-skeleton lm-skeleton--media"></span></div>
+        <div class="lm-pdp__info">
+          <span class="lm-skeleton lm-skeleton--text" style="width: 30%"></span>
+          <span class="lm-skeleton lm-skeleton--title" style="height: 2.6rem"></span>
+          <span class="lm-skeleton lm-skeleton--text" style="width: 20%"></span>
+          <span class="lm-skeleton" style="height: 120px"></span>
+          <span class="lm-skeleton" style="height: 52px"></span>
+        </div>
+      </div>
+    }
+
+    @case ('no-encontrado') {
+      <app-empty-state icono="question-circle" titulo="No encontramos este producto"
+                       mensaje="Puede que ya no esté disponible o que el enlace sea incorrecto.">
+        <a routerLink="/productos" class="lm-btn lm-btn--dark">Ver la colección</a>
+      </app-empty-state>
+    }
+
+    @case ('error') {
+      <app-empty-state icono="wifi-off" titulo="No pudimos cargar el producto" rol="alert"
+                       mensaje="Revisa tu conexión e inténtalo de nuevo.">
+        <a routerLink="/productos" class="lm-btn lm-btn--dark">Volver a la colección</a>
+      </app-empty-state>
+    }
+
+    @case ('listo') {
+      @if (producto(); as p) {
+        <nav aria-label="Ruta de navegación" class="lm-pdp-page__crumbs">
+          <ol class="lm-breadcrumb">
+            <li><a routerLink="/">Inicio</a></li>
+            <li><a routerLink="/productos">Colección</a></li>
+            @if (p.categoriaNombre) {
+              <li><a routerLink="/productos" [queryParams]="{ categoria: categoriaSlug() }">{{ p.categoriaNombre }}</a></li>
+            }
+            <li aria-current="page">{{ p.nombre }}</li>
+          </ol>
+        </nav>
+
+        <div class="lm-pdp">
+          <!-- Galería -->
+          <div class="lm-pdp__gallery">
+            <div class="lm-pdp__main-img">
+              <img [src]="imagenes()[imagenActiva()] || respaldo" [alt]="p.nombre" width="900" height="1200"
+                   fetchpriority="high" appImgFallback />
+              @if (!disponible()) {
+                <span class="lm-badge lm-badge--dark lm-pdp__badge">Agotado</span>
+              }
+            </div>
+            @if (imagenes().length > 1) {
+              <div class="lm-pdp__thumbs" role="group" aria-label="Fotos del producto">
+                @for (img of imagenes(); track img; let i = $index) {
+                  <button type="button" class="lm-pdp__thumb" [class.is-active]="i === imagenActiva()"
+                          (click)="imagenActiva.set(i)" [attr.aria-label]="'Ver foto ' + (i + 1)"
+                          [attr.aria-pressed]="i === imagenActiva()">
+                    <img [src]="img" alt="" width="90" height="120" loading="lazy" appImgFallback />
+                  </button>
+                }
+              </div>
+            }
+          </div>
+
+          <!-- Información y compra -->
+          <div class="lm-pdp__info">
+            <span class="lm-eyebrow">{{ p.categoriaNombre }} · {{ p.genero }}</span>
+            <h1 class="lm-pdp__title">{{ p.nombre }}</h1>
+
+            <a href="#resenas" class="lm-pdp__rating" (click)="$event.preventDefault(); resenasRef.scrollIntoView({ behavior: 'smooth' })">
+              <app-rating [valor]="resenas().promedio" [total]="resenas().total" />
+              <span>{{ resenas().total ? 'Ver reseñas' : 'Sé el primero en opinar' }}</span>
+            </a>
+
+            <div class="lm-pdp__price">
+              <app-price [monto]="precio()" tamano="lg" equivalente />
+              <span class="lm-pdp__tax">IGV incluido</span>
+            </div>
+
+            @if (descripcion()) {
+              <p class="lm-pdp__desc">{{ descripcion() }}</p>
+            }
+
+            @if (disponible()) {
+              <app-variant-picker [producto]="p" [(color)]="color" [(talla)]="talla" />
+
+              @if (usaTallasLetra()) {
+                <details class="lm-fit">
+                  <summary><i class="bi bi-rulers" aria-hidden="true"></i> ¿No sabes tu talla? Calcúlala</summary>
+                  <form class="lm-fit__form" (submit)="calcularTalla($event)">
+                    <div class="lm-field">
+                      <label class="lm-label" for="fit-altura">Estatura (cm)</label>
+                      <input id="fit-altura" class="lm-input" type="number" min="100" max="230" inputmode="numeric"
+                             [value]="altura() ?? ''" (input)="altura.set(numero($event))" />
+                    </div>
+                    <div class="lm-field">
+                      <label class="lm-label" for="fit-peso">Peso (kg)</label>
+                      <input id="fit-peso" class="lm-input" type="number" min="30" max="200" inputmode="numeric"
+                             [value]="peso() ?? ''" (input)="peso.set(numero($event))" />
+                    </div>
+                    <div class="lm-field">
+                      <label class="lm-label" for="fit-corte">Calce</label>
+                      <select id="fit-corte" class="lm-select" [ngModel]="corte()" (ngModelChange)="corte.set($event)" name="corte">
+                        <option value="SLIM">Ceñido</option>
+                        <option value="REGULAR">Regular</option>
+                        <option value="OVERSIZE">Oversize</option>
+                      </select>
+                    </div>
+                    <button type="submit" class="lm-btn lm-btn--outline lm-btn--sm">Calcular</button>
+                  </form>
+                  @if (errorTalla()) {
+                    <p class="lm-error" role="alert">{{ errorTalla() }}</p>
+                  }
+                  @if (recomendacionTalla(); as r) {
+                    <div class="lm-alert lm-alert--success" role="status">
+                      <i class="bi bi-stars" aria-hidden="true"></i>
+                      <span><strong>Tu talla ideal es {{ r.tallaRecomendada }}</strong> ({{ r.confianzaPorcentaje }} % de confianza). {{ r.ajusteNota }}</span>
+                    </div>
+                  }
+                </details>
+              }
+
+              <p class="lm-pdp__stock" aria-live="polite">
+                @if (variante(); as v) {
+                  @if (v.stock <= 0) {
+                    <span class="lm-badge lm-badge--danger">Sin stock en esta combinación</span>
+                  } @else if (v.stock <= 5) {
+                    <span class="lm-badge lm-badge--warning">¡Últimas {{ v.stock }} unidades!</span>
+                  } @else {
+                    <i class="bi bi-check2-circle" aria-hidden="true"></i> Disponible · marca {{ v.marca }}
+                  }
+                } @else {
+                  Elige color y talla.
+                }
+              </p>
+
+              <div class="lm-pdp__buy">
+                <app-quantity-stepper [(valor)]="cantidad" [max]="stock() || 1" />
+                <button type="button" class="lm-btn lm-btn--primary lm-btn--lg lm-pdp__add"
+                        [disabled]="!variante() || stock() <= 0" (click)="agregarABolsa()">
+                  <i class="bi bi-bag-plus" aria-hidden="true"></i> Agregar a la bolsa
+                </button>
+                <button type="button" class="lm-btn lm-btn--outline lm-btn--lg lm-btn--icon" [class.is-fav]="esFavorito()"
+                        [attr.aria-pressed]="esFavorito()" (click)="alternarFavorito()"
+                        [attr.aria-label]="esFavorito() ? 'Quitar de favoritos' : 'Guardar en favoritos'">
+                  <i class="bi" [class.bi-heart-fill]="esFavorito()" [class.bi-heart]="!esFavorito()" aria-hidden="true"></i>
+                </button>
+              </div>
+            } @else {
+              <div class="lm-alert lm-alert--warning" role="status">
+                <i class="bi bi-exclamation-circle" aria-hidden="true"></i>
+                <span>Este producto está agotado por ahora. Guárdalo en favoritos y vuelve pronto.</span>
+              </div>
+              <button type="button" class="lm-btn lm-btn--outline" (click)="alternarFavorito()">
+                <i class="bi" [class.bi-heart-fill]="esFavorito()" [class.bi-heart]="!esFavorito()" aria-hidden="true"></i>
+                {{ esFavorito() ? 'En tus favoritos' : 'Guardar en favoritos' }}
+              </button>
+            }
+
+            <ul class="lm-pdp__perks">
+              <li><i class="bi bi-truck" aria-hidden="true"></i> Envío gratis desde S/ 299 · Lima en 24 h</li>
+              <li><i class="bi bi-arrow-repeat" aria-hidden="true"></i> Cambio de talla sin costo durante 30 días</li>
+              <li><i class="bi bi-shield-check" aria-hidden="true"></i> Pago seguro con tarjeta, Yape o Plin</li>
+            </ul>
+
+            <div class="lm-accordion">
+              <details open>
+                <summary>Detalles del producto</summary>
+                <dl class="lm-pdp__specs">
+                  <div><dt>Material</dt><dd>{{ descripcion() || 'Consultar' }}</dd></div>
+                  <div><dt>Categoría</dt><dd>{{ p.categoriaNombre }}</dd></div>
+                  <div><dt>Género</dt><dd>{{ p.genero }}</dd></div>
+                  @if (marcas().length) {
+                    <div><dt>Marcas</dt><dd>{{ marcas().join(', ') }}</dd></div>
+                  }
+                  @if (variante(); as v) {
+                    <div><dt>SKU</dt><dd>{{ v.sku }}</dd></div>
+                  }
+                </dl>
+              </details>
+              <details>
+                <summary>Envíos y cambios</summary>
+                <p>Lima Metropolitana: S/ 12 (24 h). Callao: S/ 15. Provincias: S/ 25 (3 a 5 días hábiles).
+                  Envío gratis en compras desde S/ 299. Puedes cambiar la talla dentro de los 30 días con la prenda
+                  sin uso y con etiquetas.</p>
+              </details>
+            </div>
+          </div>
+        </div>
+
+        <!-- Reseñas -->
+        <section id="resenas" #resenasRef class="lm-section lm-reviews" aria-labelledby="titulo-resenas">
+          <div class="lm-reviews__summary">
+            <h2 id="titulo-resenas" class="lm-h3">Reseñas</h2>
+            <p class="lm-reviews__score">{{ resenas().promedio | number: '1.1-1' }}</p>
+            <app-rating [valor]="resenas().promedio" [total]="resenas().total" />
+
+            <form class="lm-reviews__form" (submit)="enviarResena($event)" novalidate>
+              <h3 class="lm-reviews__form-title">Escribe tu reseña</h3>
+              <fieldset class="lm-stars-input">
+                <legend class="lm-label">Calificación</legend>
+                @for (n of [1, 2, 3, 4, 5]; track n) {
+                  <label [title]="n + (n === 1 ? ' estrella' : ' estrellas')">
+                    <input type="radio" name="calificacion" class="lm-visually-hidden" [value]="n"
+                           [checked]="calificacionResena() === n" (change)="calificacionResena.set(n)" />
+                    <i class="bi" [class.bi-star-fill]="n <= calificacionResena()" [class.bi-star]="n > calificacionResena()" aria-hidden="true"></i>
+                    <span class="lm-visually-hidden">{{ n }} {{ n === 1 ? 'estrella' : 'estrellas' }}</span>
+                  </label>
+                }
+              </fieldset>
+              <div class="lm-field">
+                <label class="lm-label" for="resena-autor">Tu nombre</label>
+                <input id="resena-autor" class="lm-input" maxlength="60" [value]="autorResena()"
+                       (input)="autorResena.set($any($event.target).value)" placeholder="Cliente LMLL" />
+              </div>
+              <div class="lm-field">
+                <label class="lm-label" for="resena-comentario">Comentario</label>
+                <textarea id="resena-comentario" class="lm-textarea" maxlength="500" rows="4"
+                          [value]="comentarioResena()" (input)="comentarioResena.set($any($event.target).value)"
+                          [attr.aria-invalid]="errorResena() ? true : null" aria-describedby="resena-error"
+                          placeholder="¿Qué te pareció la prenda, la talla y la tela?"></textarea>
+                @if (errorResena()) {
+                  <p id="resena-error" class="lm-error" role="alert">{{ errorResena() }}</p>
+                }
+              </div>
+              <button type="submit" class="lm-btn lm-btn--dark" [disabled]="enviandoResena()">
+                @if (enviandoResena()) {
+                  <span class="lm-spinner" aria-hidden="true"></span> Publicando…
+                } @else {
+                  Publicar reseña
+                }
+              </button>
+            </form>
+          </div>
+
+          <div class="lm-reviews__list">
+            @for (r of resenas().resenas; track r.id) {
+              <article class="lm-review">
+                <header class="lm-review__head">
+                  <app-rating [valor]="r.calificacion" />
+                  <time class="lm-review__date" [attr.datetime]="r.fechaCreacion">{{ fechaCorta(r.fechaCreacion) }}</time>
+                </header>
+                <p class="lm-review__text">{{ r.comentario }}</p>
+                <p class="lm-review__author">{{ r.autor }}</p>
+              </article>
+            } @empty {
+              <app-empty-state icono="chat-heart" titulo="Aún no hay reseñas"
+                               mensaje="Cuéntale a la comunidad LMLL qué te pareció esta prenda." />
+            }
+          </div>
+        </section>
+
+        <!-- Recomendaciones -->
+        @if (recomendados().length) {
+          <section class="lm-section lm-section--tight" aria-labelledby="titulo-look">
+            <div class="lm-section-header">
+              <div>
+                <span class="lm-eyebrow">Completa tu look</span>
+                <h2 id="titulo-look" class="lm-section-header__title">Combínalo con</h2>
+              </div>
+              <a routerLink="/productos" class="lm-link lm-link--caps">Ver colección</a>
+            </div>
+            <ul class="lm-product-grid">
+              @for (r of recomendados(); track r.id) {
+                <li><app-product-card [producto]="r" (vistaRapida)="vistaRapida.set($event)" /></li>
+              }
+            </ul>
+          </section>
+        }
+      }
+    }
+  }
+</div>
+
+@if (vistaRapida(); as rapida) {
+  <app-product-modal [producto]="rapida" (cerrar)="vistaRapida.set(null)" />
+}

@@ -18,6 +18,9 @@ public class IdempotencyService {
 
     private static final Duration TTL = Duration.ofMinutes(15);
 
+    /** Valor guardado mientras la operación con esa clave todavía se está ejecutando. */
+    public static final String EN_PROCESO = "EN_PROCESO";
+
     public static class IdempotencyRecord {
         private final Instant timestamp;
         private final Object response;
@@ -55,6 +58,23 @@ public class IdempotencyService {
         if (key != null && !key.isBlank()) {
             cache.put(key, new IdempotencyRecord(response));
             log.info("[IDEMPOTENCY] Clave {} registrada con TTL {} min.", key, TTL.toMinutes());
+        }
+    }
+
+    /**
+     * Marca la clave como "en proceso" de forma atómica. Devuelve false si ya existía
+     * (otra petición con la misma clave está en curso o ya terminó).
+     */
+    public boolean reservar(String key) {
+        if (key == null || key.isBlank()) return true;
+        limpiarExpirados();
+        return cache.putIfAbsent(key, new IdempotencyRecord(EN_PROCESO)) == null;
+    }
+
+    /** Libera una clave reservada cuando la operación falló (para permitir reintentar). */
+    public void liberar(String key) {
+        if (key != null && !key.isBlank()) {
+            cache.remove(key);
         }
     }
 

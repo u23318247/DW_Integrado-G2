@@ -19,9 +19,11 @@ public class Favorito {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
+    // Email del usuario logueado o identificador del visitante
     @Column(name = "usuario_clave", nullable = false, length = 120)
     private String usuarioClave;
 
+    // FK a productos(id) con ON DELETE CASCADE: la crea AjustesEsquemaInicializador
     @Column(name = "producto_id", nullable = false)
     private Long productoId;
 

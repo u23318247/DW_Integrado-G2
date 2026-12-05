@@ -2,6 +2,7 @@ package com.proyectomdweb.proyectomdweb.service;
 
 import com.proyectomdweb.proyectomdweb.dtos.UsuarioRegistroDTO;
 import com.proyectomdweb.proyectomdweb.dtos.UsuarioDTO;
+import com.proyectomdweb.proyectomdweb.exception.RecursoNoEncontradoException;
 import com.proyectomdweb.proyectomdweb.mapper.UsuarioMapper;
 import com.proyectomdweb.proyectomdweb.model.Usuario;
 import com.proyectomdweb.proyectomdweb.repository.UsuarioRepository;
@@ -25,7 +26,7 @@ public class UsuarioServiceIm implements UsuarioService {
     @Override
     @Transactional(readOnly = true)
     public boolean existePorEmail(String email) {
-        return usuarioRepository.findByEmail(email).isPresent();
+        return email != null && usuarioRepository.findByEmailIgnoreCase(email.trim()).isPresent();
     }
 
     @Override
@@ -65,8 +66,8 @@ public class UsuarioServiceIm implements UsuarioService {
     @Override
     @Transactional(readOnly = true)
     public Usuario obtenerUsuarioEntidadPorEmail(String email) {
-        return usuarioRepository.findByEmailIgnoreCase(email)
-                .orElseThrow(() -> new RuntimeException("Usuario no encontrado con email: " + email));
+        return usuarioRepository.findByEmailIgnoreCase(email != null ? email.trim() : "")
+                .orElseThrow(() -> new RecursoNoEncontradoException("Usuario no encontrado con email: " + email));
     }
 
     @Override

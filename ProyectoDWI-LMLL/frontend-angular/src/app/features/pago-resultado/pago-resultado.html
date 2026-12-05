@@ -1,141 +1,135 @@
-<div class="resultado-container">
-  <!-- Loading -->
-  @if (loading()) {
-    <div class="text-center py-5">
-      <div class="spinner-border text-brand" role="status" style="width: 3rem; height: 3rem;"></div>
-      <p class="text-muted mt-3">Verificando estado del pago...</p>
+<div class="container lm-result">
+  @if (cargando()) {
+    <div class="lm-result__loading" role="status">
+      <span class="lm-spinner lm-spinner--lg" aria-hidden="true"></span>
+      <p>Cargando tu compra…</p>
     </div>
-  } @else if (error()) {
-    <!-- Error -->
-    <div class="text-center py-5">
-      <div class="error-icon mb-3">
-        <i class="bi bi-exclamation-triangle-fill" style="font-size: 4rem;"></i>
-      </div>
-      <h2 class="text-danger">No se pudo verificar el pago</h2>
-      <p class="text-muted mb-4">{{ error() }}</p>
-      <div class="d-flex gap-2 justify-content-center flex-wrap">
-        <button class="btn btn-brand" (click)="reintentarPago()">
-          <i class="bi bi-arrow-clockwise me-1"></i> Reintentar pago
-        </button>
-        <a routerLink="/" class="btn btn-outline-secondary">
-          <i class="bi bi-house-fill me-1"></i> Volver al inicio
-        </a>
-      </div>
-    </div>
-  } @else if (resultado(); as res) {
-    <!-- Resultado Principal -->
-    <div class="resultado-card">
-      <!-- Icono de Estado -->
-      <div class="resultado-icon mb-3">
-        <i [class]="getEstadoIcon()" style="font-size: 5rem;"></i>
-      </div>
-
-      <!-- Título -->
-      <h1 class="resultado-title mb-2">
-        @if (esExitoso()) {
-          ¡Pago Aprobado!
-        } @else if (estado() === 'PENDIENTE') {
-          Pago Pendiente
-        } @else {
-          Pago No Completado
-        }
+  } @else if (compra(); as c) {
+    <section class="lm-result__hero" aria-labelledby="titulo-resultado">
+      <span class="lm-result__icon" aria-hidden="true"><i class="bi bi-check-lg"></i></span>
+      <span class="lm-eyebrow">{{ c.pago ? 'Pago aprobado' : 'Pedido registrado' }}</span>
+      <h1 id="titulo-resultado" class="lm-result__title">
+        ¡Gracias por tu compra{{ auth.primerNombre() ? ', ' + auth.primerNombre() : '' }}!
       </h1>
+      <p class="lm-result__lead">{{ c.mensaje }}</p>
+    </section>
 
-      <!-- Mensaje -->
-      <p class="resultado-message text-muted mb-4">{{ mensaje() }}</p>
-
-      <!-- Badge Estado -->
-      <span class="badge fs-6 px-3 py-2 mb-4" [class]="getEstadoBadgeClass()">
-        {{ estado() }}
-      </span>
-
-      <!-- Detalles del Pedido (si fue exitoso) -->
-      @if (esExitoso()) {
-        <div class="order-details">
-          <div class="detail-grid">
-            <div class="detail-item">
-              <label>Número de Orden</label>
-              <strong>{{ serieCorrelativo() || 'PEND-' + ventaId() }}</strong>
-            </div>
-            <div class="detail-item">
-              <label>Código de Entrega</label>
-              <strong class="text-brand">{{ codigoEntrega() || 'Generando...' }}</strong>
-              <small class="text-muted d-block">Guárdalo para recoger tu pedido</small>
-            </div>
-            <div class="detail-item">
-              <label>Método de Pago</label>
-              <strong>
-                <i [class]="getMetodoPagoIcon() + ' me-1'"></i>
-                {{ orderService.getMetodoPagoLabel(metodoPago()!) }}
-              </strong>
-            </div>
-            <div class="detail-item">
-              <label>Monto Pagado</label>
-              <strong class="fs-5 text-brand">{{ formatearMonto(monto()) }}</strong>
-            </div>
-            <div class="detail-item">
-              <label>Fecha</label>
-              <strong>{{ formatearFecha(fecha()) }}</strong>
-            </div>
-            <div class="detail-item">
-              <label>Venta ID</label>
-              <strong>#{{ ventaId() }}</strong>
-            </div>
-          </div>
-
-          <!-- Acciones Principales -->
-          <div class="resultado-actions mt-4">
-            <button class="btn btn-brand btn-lg" (click)="verComprobante()">
-              <i class="bi bi-receipt-cutoff me-2"></i> Ver Comprobante
-            </button>
-            <button class="btn btn-outline-secondary btn-lg" (click)="descargarComprobante()">
-              <i class="bi bi-download me-2"></i> Descargar PDF
+    <div class="row g-4">
+      <div class="col-lg-7">
+        <!-- Código de seguimiento -->
+        <section class="lm-card lm-result__tracking" aria-labelledby="titulo-codigo">
+          <h2 id="titulo-codigo" class="lm-card__title">Código de seguimiento</h2>
+          <div class="lm-result__code-row">
+            <strong class="lm-result__code" data-testid="codigo-seguimiento">{{ c.codigo }}</strong>
+            <button type="button" class="lm-icon-btn lm-icon-btn--sm" (click)="copiarCodigo(c.codigo)"
+                    [attr.aria-label]="'Copiar el código ' + c.codigo" title="Copiar código">
+              <i class="bi bi-copy" aria-hidden="true"></i>
             </button>
           </div>
-
-          <!-- Info Adicional -->
-          <div class="alert alert-info mt-4 mb-0">
-            <i class="bi bi-info-circle-fill me-2"></i>
-            <strong>¡Gracias por tu compra!</strong>
-            Te hemos enviado el comprobante a tu email. Si elegiste recojo en tienda,
-            presenta tu <strong>código de entrega</strong> y DNI al retirar.
-          </div>
-        </div>
-      } @else {
-        <!-- Acciones para pago fallido/pendiente -->
-        <div class="resultado-actions mt-4">
-          @if (estado() === 'PENDIENTE') {
-            <button class="btn btn-brand btn-lg" (click)="verMisPedidos()">
-              <i class="bi bi-clock-history me-2"></i> Ver estado en Mis Pedidos
-            </button>
-          } @else {
-            <button class="btn btn-brand btn-lg" (click)="reintentarPago()">
-              <i class="bi bi-arrow-clockwise me-2"></i> Reintentar Pago
-            </button>
-          }
-          <a routerLink="/" class="btn btn-outline-secondary btn-lg">
-            <i class="bi bi-house-fill me-2"></i> Volver al Inicio
+          <p class="lm-help">Guárdalo: con él puedes rastrear tu pedido sin iniciar sesión.</p>
+          <app-order-timeline [pasos]="c.pasos" horizontal />
+          <a class="lm-btn lm-btn--outline lm-btn--sm lm-result__track" routerLink="/seguimiento" [queryParams]="{ codigo: c.codigo }">
+            <i class="bi bi-truck" aria-hidden="true"></i> Rastrear pedido
           </a>
-        </div>
+        </section>
 
-        @if (estado() === 'PENDIENTE') {
-          <div class="alert alert-warning mt-4 mb-0">
-            <i class="bi bi-hourglass-split me-2"></i>
-            Tu pago está siendo procesado. Recibirás confirmación por email en unos minutos.
-            Puedes revisar el estado en <a routerLink="/mis-pedidos" class="alert-link">Mis Pedidos</a>.
-          </div>
+        @if (c.codigoEntrega) {
+          <section class="lm-result__pin" aria-labelledby="titulo-pin">
+            <i class="bi bi-shield-lock" aria-hidden="true"></i>
+            <div>
+              <h2 id="titulo-pin" class="lm-result__pin-title">PIN de entrega: <strong>{{ c.codigoEntrega }}</strong></h2>
+              <p>Díctaselo al repartidor cuando recibas tu pedido. También lo ves en Mis pedidos.</p>
+            </div>
+          </section>
         }
-      }
-    </div>
 
-    <!-- Acciones Secundarias -->
-    <div class="secondary-actions mt-4">
-      <a routerLink="/" class="btn btn-link">
-        <i class="bi bi-bag-fill me-1"></i> Continuar comprando
-      </a>
-      <a routerLink="/mis-pedidos" class="btn btn-link">
-        <i class="bi bi-list-check me-1"></i> Ver mis pedidos
-      </a>
+        <!-- Prendas y totales -->
+        <section class="lm-card lm-result__items" aria-labelledby="titulo-prendas">
+          <h2 id="titulo-prendas" class="lm-card__title">Tu compra</h2>
+          <ul class="lm-result__lines">
+            @for (l of c.lineas; track $index) {
+              <li class="lm-result__line">
+                <img [src]="l.imagen || respaldo" alt="" width="56" height="75" loading="lazy" appImgFallback />
+                <div class="lm-result__line-info">
+                  <span class="lm-result__line-name">{{ l.nombre }}</span>
+                  <span class="lm-help">
+                    @if (l.talla) { Talla {{ l.talla }} · }
+                    @if (l.color) { {{ l.color }} · }
+                    {{ l.cantidad }} × {{ l.precio | soles }}
+                  </span>
+                </div>
+                <span class="lm-result__line-total">{{ l.subtotal | soles }}</span>
+              </li>
+            }
+          </ul>
+          <dl class="lm-result__totals">
+            @if (c.subtotal !== null) { <div><dt>Productos</dt><dd>{{ c.subtotal | soles }}</dd></div> }
+            @if (c.descuento) { <div><dt>Descuento @if (c.cupon) { ({{ c.cupon }}) }</dt><dd>−{{ c.descuento | soles }}</dd></div> }
+            @if (c.costoEnvio !== null) {
+              <div><dt>Envío @if (c.zonaEnvio) { <small>{{ c.zonaEnvio }}</small> }</dt>
+                <dd>{{ c.costoEnvio ? (c.costoEnvio | soles) : 'Gratis' }}</dd></div>
+            }
+            <div class="lm-result__grand"><dt>Total pagado</dt><dd>{{ c.total | soles }}</dd></div>
+            @if (c.opGravada !== null && c.igv !== null) {
+              <div class="lm-result__tax"><dt>Op. gravada · IGV (18 %)</dt><dd>{{ c.opGravada | soles }} · {{ c.igv | soles }}</dd></div>
+            }
+          </dl>
+        </section>
+      </div>
+
+      <aside class="col-lg-5 lm-result__aside">
+        @if (c.pago; as pago) {
+          <section class="lm-card lm-card--surface" aria-labelledby="titulo-pago">
+            <h2 id="titulo-pago" class="lm-card__title">Pago</h2>
+            @if (pago.modo === 'SIMULADO') {
+              <p class="lm-badge lm-badge--warning lm-result__sandbox"><i class="bi bi-cone-striped" aria-hidden="true"></i> Pago de prueba · no se cobró dinero real</p>
+            }
+            <dl class="lm-result__data">
+              <div><dt>Medio</dt><dd>{{ pago.medio || etiquetaMetodo(pago.metodo) }}</dd></div>
+              <div><dt>Monto</dt><dd>{{ pago.monto | soles }}</dd></div>
+              <div><dt>Operación</dt><dd>{{ pago.codigoOperacion }}</dd></div>
+              <div><dt>Fecha</dt><dd>{{ pago.fecha | fechaLmll }}</dd></div>
+            </dl>
+          </section>
+        }
+
+        @if (c.comprobante; as comp) {
+          <section class="lm-card lm-card--surface" aria-labelledby="titulo-comprobante">
+            <h2 id="titulo-comprobante" class="lm-card__title">Comprobante</h2>
+            <p class="lm-result__doc">
+              {{ comp.tipo === 'FACTURA' ? 'Factura' : 'Boleta' }} electrónica <strong>{{ comp.serieCorrelativo }}</strong>
+            </p>
+            <p class="lm-help">También lo enviamos a tu correo.</p>
+            <button type="button" class="lm-btn lm-btn--primary lm-btn--block" (click)="descargarPdf()" [disabled]="descargando()">
+              @if (descargando()) {
+                <span class="lm-spinner" aria-hidden="true"></span> Descargando…
+              } @else {
+                <i class="bi bi-file-earmark-arrow-down" aria-hidden="true"></i> Descargar comprobante (PDF)
+              }
+            </button>
+          </section>
+        }
+
+        @if (c.direccion) {
+          <section class="lm-card lm-card--surface" aria-labelledby="titulo-envio">
+            <h2 id="titulo-envio" class="lm-card__title">Envío</h2>
+            <p class="lm-result__doc"><i class="bi bi-geo-alt" aria-hidden="true"></i> {{ c.direccion }}</p>
+            @if (c.telefono) { <p class="lm-help"><i class="bi bi-telephone" aria-hidden="true"></i> {{ c.telefono }}</p> }
+          </section>
+        }
+
+        <div class="lm-result__actions">
+          <a class="lm-btn lm-btn--dark lm-btn--block" routerLink="/mis-pedidos" [queryParams]="{ pedido: c.pedidoId }">Ver en Mis pedidos</a>
+          <a class="lm-btn lm-btn--outline lm-btn--block" routerLink="/productos">Seguir comprando</a>
+        </div>
+      </aside>
     </div>
+  } @else {
+    <app-empty-state icono="receipt" titulo="No encontramos una compra reciente"
+                     [mensaje]="error() ?? 'Si ya pagaste, revisa tus pedidos: ahí están tu código de seguimiento y tu comprobante.'"
+                     [rol]="error() ? 'alert' : null">
+      <a routerLink="/mis-pedidos" class="lm-btn lm-btn--dark">Ir a Mis pedidos</a>
+      <a routerLink="/productos" class="lm-btn lm-btn--outline">Seguir comprando</a>
+    </app-empty-state>
   }
 </div>

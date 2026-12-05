@@ -1,84 +1,211 @@
-@use '../../../styles/variables' as *;
+@use 'styles/mixins' as mx;
 
-.hero-fashion {
+:host {
+  display: block;
+}
+
+.lm-hero {
   position: relative;
-  background: radial-gradient(circle at 80% 20%, rgba(212, 175, 55, 0.12) 0%, transparent 50%),
-              linear-gradient(135deg, #131316 0%, #0d0d0f 100%);
-  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+  height: clamp(480px, 78vh, 760px);
   overflow: hidden;
+  background: #171412;
+  color: #ffffff;
 
-  &__overlay {
-    padding: 60px 0 50px;
+  &__track,
+  &__slide {
+    position: absolute;
+    inset: 0;
   }
 
-  &__badge {
-    display: inline-block;
-    padding: 5px 14px;
-    background: rgba(255, 255, 255, 0.06);
-    border: 1px solid rgba(212, 175, 55, 0.35);
-    border-radius: 20px;
-    font-size: 0.78rem;
-    font-weight: 700;
-    letter-spacing: 1px;
-    color: #e4e4e7;
-    margin-bottom: 16px;
+  &__slide {
+    opacity: 0;
+    visibility: hidden;
+    transition:
+      opacity 0.9s var(--lm-ease),
+      visibility 0s linear 0.9s;
+
+    &.is-active {
+      opacity: 1;
+      visibility: visible;
+      transition-delay: 0s;
+    }
+  }
+
+  &__img {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    transform: scale(1.06);
+    transition: transform 7s linear;
+  }
+
+  &__slide.is-active &__img {
+    transform: scale(1);
+  }
+
+  // Degradado para que el texto siempre se lea (contraste AA).
+  &__shade {
+    position: absolute;
+    inset: 0;
+    background:
+      linear-gradient(0deg, rgba(10, 8, 7, 0.78) 0%, rgba(10, 8, 7, 0.25) 55%, rgba(10, 8, 7, 0.1) 100%),
+      linear-gradient(90deg, rgba(10, 8, 7, 0.45) 0%, transparent 60%);
+  }
+
+  &__content {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-end;
+    height: 100%;
+    padding-bottom: 6.5rem;
+
+    @include mx.up(lg) {
+      padding-bottom: 7.5rem;
+    }
+  }
+
+  &__eyebrow {
+    margin: 0 0 var(--lm-space-3);
+    color: #f0e8d0;
+    @include mx.label-caps(var(--lm-text-xs));
   }
 
   &__title {
-    font-size: clamp(2.2rem, 5vw, 3.4rem);
-    font-weight: 700;
-    line-height: 1.15;
-    color: #ffffff;
-    margin-bottom: 16px;
+    max-width: 14ch;
+    margin: 0 0 var(--lm-space-4);
+    font-size: var(--lm-text-display);
+    font-weight: 500;
+    line-height: 1;
+    letter-spacing: -0.02em;
   }
 
-  &__subtitle {
-    font-size: 1.05rem;
-    color: $color-text-muted;
-    line-height: 1.6;
-    max-width: 600px;
-    margin-bottom: 24px;
+  &__text {
+    max-width: 44ch;
+    margin: 0 0 var(--lm-space-6);
+    color: rgba(255, 255, 255, 0.88);
+    font-size: var(--lm-text-lg);
   }
 
-  &__cards {
+  &__ctas {
     display: flex;
-    flex-direction: column;
-    gap: 14px;
-    padding-left: 20px;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--lm-space-5);
+  }
+
+  &__secondary {
+    color: #ffffff;
+    text-decoration: none;
+    border-bottom: 1px solid currentColor;
+    padding-bottom: 2px;
+    @include mx.label-caps(var(--lm-text-xs));
+
+    &:hover {
+      color: #f0e8d0;
+    }
+  }
+
+  // ---------- Controles ----------
+  &__controls {
+    position: absolute;
+    right: 0;
+    bottom: var(--lm-space-5);
+    left: 0;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--lm-space-4);
+  }
+
+  &__dots {
+    display: flex;
+    gap: var(--lm-space-2);
+  }
+
+  &__dot {
+    display: flex;
+    align-items: center;
+    width: 44px;
+    height: 32px;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    cursor: pointer;
+
+    &::before {
+      content: none;
+    }
+  }
+
+  // Cada punto es una barrita; la activa muestra el progreso del autoplay.
+  &__dot-bar {
+    position: relative;
+    display: block;
+    width: 100%;
+    height: 2px;
+    overflow: hidden;
+    background: rgba(255, 255, 255, 0.4);
+
+    &::after {
+      content: '';
+      position: absolute;
+      inset: 0;
+      background: #ffffff;
+      transform: scaleX(0);
+      transform-origin: left;
+    }
+  }
+
+  &__dot.is-active &__dot-bar::after {
+    transform: scaleX(1);
+  }
+
+  &__dot-bar.is-running::after {
+    animation: lm-hero-progreso 6s linear;
+  }
+
+  &__dot:hover &__dot-bar {
+    background: rgba(255, 255, 255, 0.7);
+  }
+
+  &__arrows {
+    display: flex;
+    gap: var(--lm-space-2);
+  }
+
+  &__arrow {
+    display: grid;
+    place-items: center;
+    width: 42px;
+    height: 42px;
+    padding: 0;
+    border: 1px solid rgba(255, 255, 255, 0.5);
+    border-radius: var(--lm-radius-pill);
+    background: rgba(0, 0, 0, 0.15);
+    color: #ffffff;
+    cursor: pointer;
+    backdrop-filter: blur(4px);
+    @include mx.transition(background-color, border-color);
+
+    &:hover {
+      background: rgba(255, 255, 255, 0.18);
+      border-color: #ffffff;
+    }
+  }
+
+  :focus-visible {
+    outline-color: #ffffff;
   }
 }
 
-.highlight-card {
-  display: flex;
-  align-items: center;
-  gap: 16px;
-  padding: 16px 20px;
-  background: rgba(255, 255, 255, 0.04);
-  border: 1px solid rgba(255, 255, 255, 0.08);
-  border-radius: 12px;
-  backdrop-filter: blur(8px);
-  @include smooth-transition;
-
-  &:hover {
-    background: rgba(255, 255, 255, 0.08);
-    border-color: rgba(212, 175, 55, 0.4);
-    transform: translateX(6px);
+@keyframes lm-hero-progreso {
+  from {
+    transform: scaleX(0);
   }
-
-  .icon {
-    font-size: 1.8rem;
-    line-height: 1;
-  }
-
-  strong {
-    display: block;
-    color: #ffffff;
-    font-size: 0.95rem;
-    margin-bottom: 2px;
-  }
-
-  small {
-    color: $color-text-muted;
-    font-size: 0.8rem;
+  to {
+    transform: scaleX(1);
   }
 }

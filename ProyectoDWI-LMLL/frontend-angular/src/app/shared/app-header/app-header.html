@@ -1,198 +1,209 @@
-<header class="lmll-header">
-  <div class="container d-flex justify-content-between align-items-center py-2 gap-3">
-    <!-- Brand Logo -->
-    <a routerLink="/" class="lmll-brand text-decoration-none d-flex align-items-center gap-2 flex-shrink-0">
-      <span class="lmll-brand__badge">LMLL</span>
-      <h1 class="h5 mb-0 brand-font text-white letter-spacing-1 d-none d-sm-inline">LA MODA TE LLAMA</h1>
+<!-- Barra de avisos -->
+<div class="lm-announcement">
+  <div class="container lm-announcement__inner">
+    <p class="lm-announcement__msg">{{ avisos[aviso()] }}</p>
+    <a routerLink="/seguimiento" class="lm-announcement__link d-none d-md-inline">
+      <i class="bi bi-truck" aria-hidden="true"></i> Rastrear pedido
+    </a>
+  </div>
+</div>
+
+<header class="lm-header" [class.is-scrolled]="conScroll()">
+  <div class="container lm-header__bar">
+    <!-- Menú móvil -->
+    <button type="button" class="lm-icon-btn d-lg-none" (click)="alternarMenu()"
+            aria-label="Abrir menú" aria-controls="menu-movil" [attr.aria-expanded]="menuAbierto()">
+      <i class="bi bi-list" aria-hidden="true"></i>
+    </button>
+
+    <!-- Logo -->
+    <a routerLink="/" class="lm-header__logo" aria-label="La Moda te Llama — Inicio">
+      <img [src]="theme.logoUrl()" alt="La Moda te Llama" width="830" height="406" />
     </a>
 
-    <!-- BUSCADOR PREDICTIVO INSTANTÁNEO CON VISUAL SEARCH -->
-    <div class="header-search-wrapper position-relative flex-grow-1 mx-2" style="max-width: 480px;">
-      <div class="input-group search-pill-box">
-        <span class="input-group-text bg-transparent border-0 text-gold ps-3">
-          <i class="bi" [class.bi-search]="!buscando" [class.bi-arrow-clockwise]="buscando" [class.spin]="buscando"></i>
-        </span>
-        <input 
-          type="text" 
-          class="form-control bg-transparent border-0 text-white search-input" 
-          placeholder="Buscar terno, camisa, mocasín..." 
-          [value]="busquedaTexto"
-          (input)="onInputBusqueda($event)"
-          (focus)="mostrarDropdown = resultados.length > 0"
-          (blur)="cerrarDropdown()" />
-
-        <!-- Botón de Búsqueda Visual por Imagen -->
-        <label class="btn-visual-search m-0 d-flex align-items-center justify-content-center px-3" title="Buscar por Foto / Outfit con IA">
-          <i class="bi bi-camera-fill text-gold"></i>
-          <input type="file" accept="image/*" class="d-none" (change)="onSubirFoto($event)" />
-        </label>
-      </div>
-
-      <!-- DROPDOWN FLOTANTE DE RESULTADOS INSTANTÁNEOS -->
-      @if (mostrarDropdown && (resultados.length > 0 || procesandoFoto || mensajeVisualIa)) {
-        <div class="search-floating-dropdown shadow-lg animate-fade-in">
-          @if (procesandoFoto) {
-            <div class="p-3 text-center text-gold">
-              <div class="spinner-border spinner-border-sm me-2" role="status"></div>
-              <span>{{ mensajeVisualIa }}</span>
-            </div>
-          } @else if (mensajeVisualIa) {
-            <div class="px-3 py-2 border-bottom border-dark text-gold small">
-              {{ mensajeVisualIa }}
-            </div>
-          }
-
-          <div class="dropdown-list">
-            @for (p of resultados; track p.id) {
-              <div class="dropdown-item-product d-flex align-items-center gap-3 p-2" (mousedown)="seleccionarResultado(p)">
-                <img [src]="p.imagenUrl || '/img/logo.png'" [alt]="p.nombre" class="result-thumb rounded" />
-                <div class="flex-grow-1 min-w-0">
-                  <div class="d-flex justify-content-between align-items-center">
-                    <span class="text-white fw-semibold text-truncate small d-block">{{ p.nombre }}</span>
-                    <span class="text-gold fw-bold small ms-2">S/ {{ p.precioBase | number:'1.2-2' }}</span>
-                  </div>
-                  <div class="d-flex align-items-center gap-2 mt-1">
-                    <span class="badge bg-dark border border-secondary text-muted" style="font-size: 0.65rem;">{{ p.genero || 'Unisex' }}</span>
-                    <small class="text-success" style="font-size: 0.7rem;"><i class="bi bi-check2"></i> En Stock</small>
-                  </div>
-                </div>
-              </div>
-            }
-          </div>
-        </div>
+    <!-- Navegación principal (escritorio) -->
+    <nav class="lm-header__nav d-none d-lg-flex" aria-label="Principal">
+      @for (enlace of enlaces; track enlace.etiqueta) {
+        <a class="lm-header__link" [routerLink]="enlace.ruta" [queryParams]="enlace.query ?? null"
+           [class.is-active]="esActivo(enlace)" [attr.aria-current]="esActivo(enlace) ? 'page' : null">
+          {{ enlace.etiqueta }}
+        </a>
       }
-    </div>
-
-    <!-- Menú de Categorías (Visible en desktop ≥992px) -->
-    <nav class="d-none d-lg-flex align-items-center gap-3 main-nav">
-      <button type="button" class="nav-link-btn" [class.active]="catalogFilter.genero() === 'Todos'" (click)="onSelectGenero('Todos')">Colección</button>
-      <button type="button" class="nav-link-btn" [class.active]="catalogFilter.genero() === 'Hombre'" (click)="onSelectGenero('Hombre')">Hombre</button>
-      <button type="button" class="nav-link-btn" [class.active]="catalogFilter.genero() === 'Mujer'" (click)="onSelectGenero('Mujer')">Mujer</button>
-      <button type="button" class="nav-link-btn" [class.active]="catalogFilter.genero() === 'Unisex'" (click)="onSelectGenero('Unisex')">Unisex</button>
-      <button type="button" class="nav-link-btn" (click)="navegarRastrear()"><i class="bi bi-geo-alt me-1 text-primary"></i>Rastrear</button>
-      <button type="button" class="nav-link-btn" (click)="navegarReclamaciones()"><i class="bi bi-book me-1 text-muted"></i>Reclamaciones</button>
     </nav>
 
-    <!-- ACCIONES DE USUARIO: GOOGLE SIGN-IN + WISHLIST + BOLSA -->
-    <div class="d-flex align-items-center gap-2 flex-shrink-0">
-      
-      <!-- Botón Wishlist / Favoritos con Contador -->
-      <button 
-        type="button" 
-        class="btn-icon-header position-relative" 
-        (click)="onToggleFavoritos()" 
-        title="Ver mis Favoritos">
-        <i class="bi bi-heart-fill text-danger"></i>
-        @if (wishlistService.totalFavoritos() > 0) {
-          <span class="badge bg-danger rounded-pill header-badge-num">{{ wishlistService.totalFavoritos() }}</span>
+    <div class="lm-header__actions">
+      <!-- Buscador predictivo (inline en escritorio, fila desplegable en móvil) -->
+      <form class="lm-search" role="search" [class.is-open]="buscadorAbierto()" (submit)="buscar($event)">
+        <label for="buscador-header" class="lm-visually-hidden">Buscar productos</label>
+        <i class="bi lm-search__icon" [class.bi-search]="!buscando()" [class.bi-arrow-repeat]="buscando()"
+           aria-hidden="true"></i>
+        <input #inputBusqueda id="buscador-header" class="lm-search__input" type="search" autocomplete="off"
+               placeholder="Buscar productos" [value]="textoBusqueda()"
+               (input)="alEscribir(inputBusqueda.value)" (keydown)="alTeclearEnBuscador($event)"
+               (focus)="mostrarSugerencias.set(sugerencias().length > 0)"
+               role="combobox" aria-autocomplete="list" aria-controls="sugerencias-header"
+               [attr.aria-expanded]="mostrarSugerencias()"
+               [attr.aria-activedescendant]="sugerenciaActiva() >= 0 ? 'sugerencia-' + sugerenciaActiva() : null" />
+
+        @if (mostrarSugerencias()) {
+          <div class="lm-search__panel">
+            <ul id="sugerencias-header" class="lm-search__list" role="listbox" aria-label="Sugerencias">
+              @for (p of sugerencias(); track p.id; let i = $index) {
+                <li [id]="'sugerencia-' + i" role="option" class="lm-search__item"
+                    [class.is-active]="i === sugerenciaActiva()" [attr.aria-selected]="i === sugerenciaActiva()"
+                    (mousedown)="$event.preventDefault()" (click)="irAProducto(p)">
+                  <img [src]="p.imagenUrl || respaldo" alt="" width="44" height="58" loading="lazy" appImgFallback />
+                  <span class="lm-search__name">{{ p.nombre }}<small>{{ p.categoriaNombre }}</small></span>
+                  <app-price [monto]="precio(p)" tamano="sm" />
+                </li>
+              } @empty {
+                <li class="lm-search__empty" role="option" aria-disabled="true">
+                  Sin resultados para "{{ textoBusqueda() }}"
+                </li>
+              }
+            </ul>
+            <button type="submit" class="lm-search__all">
+              Ver todos los resultados <i class="bi bi-arrow-right" aria-hidden="true"></i>
+            </button>
+          </div>
         }
+      </form>
+
+      <button type="button" class="lm-icon-btn d-md-none" (click)="alternarBuscador()"
+              [attr.aria-expanded]="buscadorAbierto()" aria-label="Buscar productos">
+        <i class="bi" [class.bi-search]="!buscadorAbierto()" [class.bi-x-lg]="buscadorAbierto()" aria-hidden="true"></i>
       </button>
 
-      <!-- Botón Google Sign-In / Usuario Autenticado -->
-      @if (authService.currentUser(); as user) {
-        <div class="position-relative d-inline-block">
-          <button
-            type="button"
-            class="btn btn-sm btn-outline-light d-flex align-items-center gap-2 btn-google-login"
-            (click)="toggleMenuUsuario()"
-            (blur)="cerrarMenuUsuario()"
-            [title]="user.email">
-            @if (user.avatar) {
-              <img [src]="user.avatar" class="rounded-circle google-avatar" alt="Avatar" referrerpolicy="no-referrer" />
-            } @else {
-              <i class="bi bi-person-circle text-gold fs-6"></i>
-            }
-            <span class="d-none d-md-inline small text-white">{{ user.nombre.split(' ')[0] }}</span>
-            <i class="bi bi-chevron-down small text-muted"></i>
-          </button>
+      <!-- Tema claro / oscuro -->
+      <button type="button" class="lm-icon-btn d-none d-sm-inline-grid" (click)="theme.alternar()"
+              [attr.aria-label]="theme.esOscuro() ? 'Cambiar a tema claro' : 'Cambiar a tema oscuro'"
+              [title]="theme.esOscuro() ? 'Tema claro' : 'Tema oscuro'">
+        <i class="bi" [class.bi-sun]="theme.esOscuro()" [class.bi-moon-stars]="!theme.esOscuro()" aria-hidden="true"></i>
+      </button>
 
-          @if (mostrarMenuUsuario) {
-            <div class="user-dropdown-menu shadow-lg">
-              <div class="px-3 py-2 border-bottom border-secondary-subtle">
-                <div class="text-white fw-semibold small text-truncate">{{ user.nombre }}</div>
-                <div class="text-muted text-truncate" style="font-size: 0.72rem;">{{ user.email }}</div>
-              </div>
-              @if (authService.hasPanelAccess()) {
-                <a routerLink="/admin/dashboard" class="user-dropdown-item" (mousedown)="mostrarMenuUsuario = false">
-                  <i class="bi bi-person-gear text-gold me-2"></i>Panel Admin
-                </a>
-              } @else {
-                <a routerLink="/mis-pedidos" class="user-dropdown-item" (mousedown)="mostrarMenuUsuario = false">
-                  <i class="bi bi-box2-heart text-gold me-2"></i>Mis Pedidos
-                </a>
-              }
-              <button type="button" class="user-dropdown-item text-danger w-100 text-start border-0 bg-transparent" (mousedown)="cerrarSesion()">
-                <i class="bi bi-box-arrow-right me-2"></i>Cerrar Sesión
-              </button>
-            </div>
+      <!-- Favoritos -->
+      <a class="lm-icon-btn d-none d-sm-inline-grid" routerLink="/productos" [queryParams]="{ favoritos: 1 }"
+         [attr.aria-label]="'Favoritos (' + wishlist.total() + ')'" title="Favoritos">
+        <i class="bi bi-heart" aria-hidden="true"></i>
+        @if (wishlist.total() > 0) {
+          <span class="lm-icon-btn__badge" aria-hidden="true">{{ wishlist.total() }}</span>
+        }
+      </a>
+
+      <!-- Cuenta -->
+      <div class="lm-account">
+        <button #botonCuenta type="button" class="lm-icon-btn lm-account__toggle" (click)="alternarCuenta()"
+                aria-haspopup="true" [attr.aria-expanded]="cuentaAbierta()" aria-controls="menu-cuenta"
+                [attr.aria-label]="auth.isLoggedIn() ? 'Mi cuenta: ' + primerNombre() : 'Mi cuenta'">
+          @if (auth.currentUser()?.avatar; as avatar) {
+            <img class="lm-account__avatar" [src]="avatar" alt="" referrerpolicy="no-referrer" />
+          } @else {
+            <i class="bi" [class.bi-person]="!auth.isLoggedIn()" [class.bi-person-check]="auth.isLoggedIn()"
+               aria-hidden="true"></i>
           }
-        </div>
-      } @else {
-        <button type="button" class="btn btn-sm btn-outline-light d-inline-flex align-items-center gap-1 btn-google-login" (click)="abrirGoogleModal()" title="Iniciar con Google">
-          <svg width="14" height="14" viewBox="0 0 24 24"><path fill="#EA4335" d="M12 5c1.6 0 3 .6 4.1 1.6l3.1-3.1C17.3 1.7 14.8 1 12 1 7.5 1 3.7 3.6 1.9 7.3l3.7 2.9C6.5 7.4 9 5 12 5z"/><path fill="#4285F4" d="M23.5 12.3c0-.8-.1-1.6-.2-2.3H12v4.5h6.5c-.3 1.5-1.1 2.8-2.4 3.7l3.7 2.9c2.2-2 3.7-5.1 3.7-8.8z"/><path fill="#FBBC05" d="M5.6 14.8c-.2-.7-.4-1.5-.4-2.8s.2-2.1.4-2.8L1.9 6.3C.7 8.7 0 10.3 0 12s.7 3.3 1.9 5.7l3.7-2.9z"/><path fill="#34A853" d="M12 23c3.2 0 6-1.1 8-3l-3.7-2.9c-1.1.7-2.5 1.2-4.3 1.2-3 0-5.5-2-6.4-4.8L1.9 16.4C3.7 20.1 7.5 23 12 23z"/></svg>
-          <span class="d-none d-sm-inline small">Google</span>
         </button>
-      }
 
-      <!-- Botón de Bolsa de Compras con Contador -->
-      <button type="button" class="btn btn-sm btn-brand d-inline-flex align-items-center gap-2 position-relative px-3 py-2" (click)="onToggleBolsa()" title="Abrir Bolsa de Compras">
-        <i class="bi bi-bag-fill"></i>
-        <span class="d-none d-md-inline">Bolsa</span>
-        @if (cartService.totalItems() > 0) {
-          <span class="badge bg-danger rounded-pill cart-badge-num">{{ cartService.totalItems() }}</span>
+        @if (cuentaAbierta()) {
+          <div id="menu-cuenta" class="lm-account__menu">
+            @if (auth.currentUser(); as usuario) {
+              <div class="lm-account__head">
+                <strong>Hola, {{ primerNombre() }}</strong>
+                <span>{{ usuario.email }}</span>
+              </div>
+              <a routerLink="/mis-pedidos" class="lm-account__item"><i class="bi bi-box-seam" aria-hidden="true"></i>Mis pedidos</a>
+              @if (auth.hasPanelAccess()) {
+                <a routerLink="/admin/dashboard" class="lm-account__item"><i class="bi bi-speedometer2" aria-hidden="true"></i>Panel de administración</a>
+              }
+              <a routerLink="/seguimiento" class="lm-account__item"><i class="bi bi-truck" aria-hidden="true"></i>Rastrear pedido</a>
+              <a routerLink="/reclamaciones" class="lm-account__item"><i class="bi bi-journal-text" aria-hidden="true"></i>Libro de reclamaciones</a>
+              <button type="button" class="lm-account__item lm-account__item--danger" (click)="cerrarSesion()">
+                <i class="bi bi-box-arrow-right" aria-hidden="true"></i>Cerrar sesión
+              </button>
+            } @else {
+              <div class="lm-account__head">
+                <strong>Bienvenido a LMLL</strong>
+                <span>Ingresa para ver tus pedidos y comprar más rápido.</span>
+              </div>
+              <div class="lm-account__ctas">
+                <a routerLink="/auth/login" [queryParams]="volverParams()" class="lm-btn lm-btn--dark lm-btn--sm lm-btn--block">Ingresar</a>
+                <a routerLink="/auth/registro" [queryParams]="volverParams()" class="lm-btn lm-btn--outline lm-btn--sm lm-btn--block">Crear cuenta</a>
+              </div>
+              <a routerLink="/seguimiento" class="lm-account__item"><i class="bi bi-truck" aria-hidden="true"></i>Rastrear pedido</a>
+              <a routerLink="/reclamaciones" class="lm-account__item"><i class="bi bi-journal-text" aria-hidden="true"></i>Libro de reclamaciones</a>
+            }
+          </div>
+        }
+      </div>
+
+      <!-- Bolsa -->
+      <button type="button" class="lm-icon-btn" (click)="cart.alternar()" aria-controls="bolsa-lateral"
+              [attr.aria-expanded]="cart.abierta()"
+              [attr.aria-label]="'Bolsa de compras: ' + cart.totalItems() + (cart.totalItems() === 1 ? ' producto' : ' productos')">
+        <i class="bi bi-bag" aria-hidden="true"></i>
+        @if (cart.totalItems() > 0) {
+          <span class="lm-icon-btn__badge" aria-hidden="true">{{ cart.totalItems() }}</span>
         }
       </button>
     </div>
   </div>
 </header>
 
-<!-- MODAL GOOGLE IDENTITY SERVICES OAUTH2 -->
-@if (mostrarModalGoogle) {
-  <div class="google-modal-backdrop" (click)="cerrarGoogleModal()"></div>
-  <div class="google-modal-dialog">
-    <div class="google-modal-content p-4 text-center">
-      <div class="mb-3">
-        <svg width="40" height="40" viewBox="0 0 24 24"><path fill="#EA4335" d="M12 5c1.6 0 3 .6 4.1 1.6l3.1-3.1C17.3 1.7 14.8 1 12 1 7.5 1 3.7 3.6 1.9 7.3l3.7 2.9C6.5 7.4 9 5 12 5z"/><path fill="#4285F4" d="M23.5 12.3c0-.8-.1-1.6-.2-2.3H12v4.5h6.5c-.3 1.5-1.1 2.8-2.4 3.7l3.7 2.9c2.2-2 3.7-5.1 3.7-8.8z"/><path fill="#FBBC05" d="M5.6 14.8c-.2-.7-.4-1.5-.4-2.8s.2-2.1.4-2.8L1.9 6.3C.7 8.7 0 10.3 0 12s.7 3.3 1.9 5.7l3.7-2.9z"/><path fill="#34A853" d="M12 23c3.2 0 6-1.1 8-3l-3.7-2.9c-1.1.7-2.5 1.2-4.3 1.2-3 0-5.5-2-6.4-4.8L1.9 16.4C3.7 20.1 7.5 23 12 23z"/></svg>
-      </div>
-      <h4 class="text-white h5 fw-bold mb-1">Acceso con Google</h4>
-      <p class="text-muted small mb-4">Ingresa con tu cuenta de Google institucional o personal para sincronizar tus pedidos y favoritos.</p>
-
-      @if (googleError()) {
-        <div class="alert alert-danger py-2 px-3 small text-start mb-3">
-          <i class="bi bi-exclamation-triangle-fill me-1"></i>{{ googleError() }}
-        </div>
-      }
-
-      @if (googleAutenticando()) {
-        <div class="py-3 text-gold">
-          <div class="spinner-border spinner-border-sm me-2" role="status"></div>
-          <span class="small">Verificando tu cuenta de Google...</span>
-        </div>
-      } @else if (googleHabilitado()) {
-        <div class="d-flex flex-column align-items-center gap-2 mb-3">
-          @if (googleCargando()) {
-            <div class="py-2 text-muted small">
-              <div class="spinner-border spinner-border-sm me-2" role="status"></div>
-              Cargando botón de Google...
-            </div>
-          }
-          <div #googleBtnContainer class="d-flex justify-content-center w-100"></div>
-        </div>
-      } @else {
-        <div class="alert alert-warning py-2 px-3 small text-start mb-3">
-          <i class="bi bi-gear-fill me-1"></i>
-          Google Sign-In aún no está configurado en el servidor. Define la variable <code>GOOGLE_CLIENT_ID</code> para activarlo.
-        </div>
-      }
-
-      <div class="border-top border-secondary-subtle pt-3 mt-2 d-flex flex-column gap-2">
-        <a routerLink="/auth/login" class="btn btn-sm btn-outline-warning" (click)="cerrarGoogleModal()">
-          Ingresar con correo y contraseña
-        </a>
-        <button type="button" class="btn btn-sm btn-link text-muted text-decoration-none" (click)="cerrarGoogleModal()">
-          Cancelar
-        </button>
-      </div>
-    </div>
+<!-- Menú móvil (panel izquierdo) -->
+<div class="lm-overlay d-lg-none" [class.is-open]="menuAbierto()" (click)="menuAbierto.set(false)" aria-hidden="true"></div>
+<aside id="menu-movil" class="lm-sheet lm-sheet--left lm-mobile-menu d-lg-none" [class.is-open]="menuAbierto()"
+       role="dialog" aria-modal="true" aria-label="Menú de navegación" [attr.inert]="menuAbierto() ? null : ''"
+       [appFocusTrap]="menuAbierto()">
+  <div class="lm-sheet__header">
+    <img class="lm-mobile-menu__logo" [src]="theme.logoUrl()" alt="La Moda te Llama" width="830" height="406" />
+    <button type="button" class="lm-icon-btn" (click)="menuAbierto.set(false)" aria-label="Cerrar menú" data-autofocus>
+      <i class="bi bi-x-lg" aria-hidden="true"></i>
+    </button>
   </div>
-}
+  <div class="lm-sheet__body">
+    <nav aria-label="Principal (móvil)">
+      <ul class="lm-mobile-menu__list">
+        @for (enlace of enlaces; track enlace.etiqueta) {
+          <li>
+            <a class="lm-mobile-menu__link" [routerLink]="enlace.ruta" [queryParams]="enlace.query ?? null"
+               [attr.aria-current]="esActivo(enlace) ? 'page' : null">
+              {{ enlace.etiqueta }} <i class="bi bi-chevron-right" aria-hidden="true"></i>
+            </a>
+          </li>
+        }
+      </ul>
+    </nav>
+
+    @if (categorias().length) {
+      <p class="lm-mobile-menu__label">Categorías</p>
+      <ul class="lm-mobile-menu__chips">
+        @for (cat of categorias(); track cat.id) {
+          <li><a class="lm-chip" routerLink="/productos" [queryParams]="{ categoria: cat.slug }">{{ cat.nombre }}</a></li>
+        }
+      </ul>
+    }
+
+    <p class="lm-mobile-menu__label">Mi cuenta</p>
+    <ul class="lm-mobile-menu__sub">
+      @if (auth.isLoggedIn()) {
+        <li class="lm-mobile-menu__hello">Hola, {{ primerNombre() }}</li>
+        <li><a routerLink="/mis-pedidos"><i class="bi bi-box-seam" aria-hidden="true"></i>Mis pedidos</a></li>
+        @if (auth.hasPanelAccess()) {
+          <li><a routerLink="/admin/dashboard"><i class="bi bi-speedometer2" aria-hidden="true"></i>Panel de administración</a></li>
+        }
+        <li><button type="button" (click)="cerrarSesion()"><i class="bi bi-box-arrow-right" aria-hidden="true"></i>Cerrar sesión</button></li>
+      } @else {
+        <li><a routerLink="/auth/login" [queryParams]="volverParams()"><i class="bi bi-person" aria-hidden="true"></i>Ingresar</a></li>
+        <li><a routerLink="/auth/registro" [queryParams]="volverParams()"><i class="bi bi-person-plus" aria-hidden="true"></i>Crear cuenta</a></li>
+      }
+      <li><a routerLink="/productos" [queryParams]="{ favoritos: 1 }"><i class="bi bi-heart" aria-hidden="true"></i>Favoritos ({{ wishlist.total() }})</a></li>
+      <li><a routerLink="/seguimiento"><i class="bi bi-truck" aria-hidden="true"></i>Rastrear pedido</a></li>
+      <li><a routerLink="/reclamaciones"><i class="bi bi-journal-text" aria-hidden="true"></i>Libro de reclamaciones</a></li>
+    </ul>
+  </div>
+  <div class="lm-sheet__footer">
+    <button type="button" class="lm-btn lm-btn--outline lm-btn--sm lm-btn--block" (click)="theme.alternar()">
+      <i class="bi" [class.bi-sun]="theme.esOscuro()" [class.bi-moon-stars]="!theme.esOscuro()" aria-hidden="true"></i>
+      {{ theme.esOscuro() ? 'Tema claro' : 'Tema oscuro' }}
+    </button>
+  </div>
+</aside>

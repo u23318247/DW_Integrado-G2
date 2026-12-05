@@ -1,556 +1,566 @@
-import {
-  Component,
-  OnInit,
-  OnDestroy,
-  inject,
-  signal,
-  computed,
-  effect,
-} from '@angular/core';
-import { CommonModule } from '@angular/common';
+import { Component, DestroyRef, ElementRef, computed, inject, signal } from '@angular/core';
+import { takeUntilDestroyed, toObservable, toSignal } from '@angular/core/rxjs-interop';
 import { HttpClient } from '@angular/common/http';
-import {
-  FormBuilder,
-  FormGroup,
-  Validators,
-  ReactiveFormsModule,
-  AbstractControl,
-} from '@angular/forms';
-import { Router, ActivatedRoute } from '@angular/router';
-import { Subject, takeUntil, debounceTime, distinctUntilChanged, switchMap, of, catchError, Observable } from 'rxjs';
+import { AbstractControl, NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
+import { Router, RouterLink } from '@angular/router';
+import { catchError, debounceTime, distinctUntilChanged, filter, map, of, switchMap } from 'rxjs';
 
 import { CartService } from '../../services/cart.service';
 import { AuthService } from '../../services/auth.service';
-import { PaymentService } from '../../services/payment.service';
-import { environment } from '../../../environments/environment';
+import { PAGO_CONFIG_RESPALDO, PaymentService } from '../../services/payment.service';
+import { ToastService } from '../../services/toast.service';
 import { CartItem } from '../../models/cart.model';
 import {
-  PaymentMethod,
-  ComprobanteType,
-  CheckoutClienteData,
-  CheckoutItem,
   CheckoutRequest,
-  PagoResultado,
-  PAGO_CONSTANTS,
+  ComprobanteType,
+  Cotizacion,
+  CotizacionRequest,
+  LineaCotizacion,
+  PagoConfig,
+  PaymentMethod,
   getPaymentMethodLabel,
 } from '../../models/payment';
+import { EmptyStateComponent, IMAGEN_PRODUCTO_RESPALDO, ImgFallbackDirective, SolesPipe } from '../../shared/ui';
+import {
+  PATRON_CELULAR,
+  PATRON_DNI,
+  PATRON_RUC,
+  erroresDeCampo,
+  formatearTarjeta,
+  formatearVencimiento,
+  marcaTarjeta,
+  mensajeError,
+  separarNombre,
+  validadorTarjeta,
+  validadorVencimiento,
+} from '../../shared/utils';
 
+/** Distritos sugeridos (el backend define la tarifa de envío por distrito). */
+const DISTRITOS = [
+  'Miraflores', 'San Isidro', 'Santiago de Surco', 'San Borja', 'La Molina', 'Barranco', 'Jesús María',
+  'Lince', 'Magdalena del Mar', 'Pueblo Libre', 'San Miguel', 'Los Olivos', 'San Martín de Porres',
+  'Comas', 'Ate', 'Chorrillos', 'Surquillo', 'Breña', 'La Victoria', 'Cercado de Lima', 'San Juan de Lurigancho',
+  'Callao', 'Bellavista', 'La Perla', 'Arequipa', 'Cusco', 'Trujillo', 'Piura', 'Chiclayo', 'Huancayo',
+];
+
+const CLAVE_ENVIO = 'lmll_checkout_envio';
+
+/** Mensajes de error por campo (cuando el valor no cumple). */
+const MENSAJES: Record<string, Record<string, string>> = {
+  nombres: { required: 'Ingresa tus nombres.' },
+  apellidos: { required: 'Ingresa tus apellidos.' },
+  dni: { required: 'Ingresa tu DNI.', pattern: 'El DNI debe tener 8 dígitos.' },
+  email: { required: 'Ingresa tu correo.', email: 'Revisa el formato del correo (ej. nombre@correo.com).' },
+  telefono: { required: 'Ingresa tu celular.', pattern: 'El celular debe tener 9 dígitos y empezar con 9.' },
+  direccion: { required: 'Ingresa la dirección de entrega.', minlength: 'La dirección es muy corta (mínimo 5 caracteres).' },
+  distrito: { required: 'Ingresa el distrito: define el costo de envío.' },
+  ruc: { required: 'Ingresa el RUC de la empresa.', pattern: 'El RUC tiene 11 dígitos y empieza con 10, 15, 17 o 20.' },
+  razonSocial: { required: 'Ingresa la razón social.', minlength: 'La razón social es muy corta.' },
+  numero: { required: 'Ingresa el número de la tarjeta.', tarjeta: 'El número de tarjeta no es válido.' },
+  titular: { required: 'Ingresa el nombre como figura en la tarjeta.' },
+  vencimiento: { required: 'Ingresa el vencimiento.', formato: 'Usa el formato MM/AA (ej. 12/29).', vencida: 'La tarjeta está vencida.' },
+  cvv: { required: 'Ingresa el CVV.', pattern: 'El CVV tiene 3 o 4 dígitos.' },
+  celular: { required: 'Ingresa el celular de tu billetera.', pattern: 'El celular debe tener 9 dígitos y empezar con 9.' },
+  codigo: { required: 'Ingresa el código de aprobación.', pattern: 'El código de aprobación tiene 6 dígitos.' },
+};
+
+/** Campo de la API (errores de un 400) → control del formulario. */
+const CAMPOS_API: Record<string, string> = {
+  'cliente.nombres': 'nombres', 'cliente.apellidos': 'apellidos', 'cliente.dni': 'dni',
+  'cliente.email': 'email', 'cliente.telefono': 'telefono', 'envio.direccion': 'direccion',
+  'envio.distrito': 'distrito', 'envio.provincia': 'provincia', 'envio.departamento': 'departamento',
+  'envio.referencia': 'referencia', ruc: 'ruc', razonSocial: 'razonSocial',
+};
+
+/**
+ * Checkout en dos pasos con la pasarela SIMULADA (docs/API.md → sección 6):
+ *  1. Entrega y comprobante (boleta/factura).  2. Método de pago y pago.
+ * El resumen sale de `POST /api/checkout/cotizar` (precios, stock, cupón, envío e IGV reales)
+ * y la compra es una sola llamada a `POST /api/checkout`.
+ */
 @Component({
   selector: 'app-pago',
-  standalone: true,
-  imports: [CommonModule, ReactiveFormsModule],
+  imports: [ReactiveFormsModule, RouterLink, ImgFallbackDirective, SolesPipe, EmptyStateComponent],
   templateUrl: './pago.html',
   styleUrl: './pago.scss',
 })
-export class PagoComponent implements OnInit, OnDestroy {
-  protected readonly fb = inject(FormBuilder);
-  protected readonly router = inject(Router);
-  protected readonly route = inject(ActivatedRoute);
-  protected readonly cartService = inject(CartService);
-  protected readonly authService = inject(AuthService);
-  protected readonly paymentService = inject(PaymentService);
+export class PagoComponent {
+  protected readonly cart = inject(CartService);
+  protected readonly auth = inject(AuthService);
+  private readonly payment = inject(PaymentService);
+  private readonly toast = inject(ToastService);
+  private readonly router = inject(Router);
   private readonly http = inject(HttpClient);
-  private readonly destroy$ = new Subject<void>();
+  private readonly fb = inject(NonNullableFormBuilder);
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+  private readonly destroyRef = inject(DestroyRef);
 
-  /** Helper para template: label del método de pago */
-  protected readonly getPaymentMethodLabel = getPaymentMethodLabel;
+  protected readonly respaldo = IMAGEN_PRODUCTO_RESPALDO;
+  protected readonly distritos = DISTRITOS;
+  protected readonly etiquetaMetodo = getPaymentMethodLabel;
+  protected readonly formatearTarjeta = formatearTarjeta;
 
-  // ==================== ESTADO REACTIVO ====================
+  // ---------- Estado ----------
+  protected readonly paso = signal<1 | 2>(1);
+  protected readonly config = signal<PagoConfig>(PAGO_CONFIG_RESPALDO);
+  protected readonly metodo = signal<PaymentMethod>('TARJETA_CREDITO');
+  protected readonly cotizacion = signal<Cotizacion | null>(null);
+  protected readonly cotizando = signal(false);
+  protected readonly errorCotizacion = signal<string | null>(null);
+  protected readonly pagando = signal(false);
+  protected readonly pagado = signal(false);
+  protected readonly errorPago = signal<{ titulo: string; mensaje: string } | null>(null);
+  protected readonly errorPaso1 = signal<string | null>(null);
+  protected readonly resumenAbierto = signal(false);
+  protected readonly codigoCupon = signal('');
+  protected readonly validandoCupon = signal(false);
+  protected readonly mensajeCupon = signal<{ tipo: 'ok' | 'error'; texto: string } | null>(null);
+  private readonly refrescar = signal(0);
+  private idempotencyKey = this.payment.generarIdempotencyKey();
 
-  /** Formulario reactivo principal */
-  checkoutForm!: FormGroup;
+  // ---------- Formularios ----------
+  protected readonly datos = this.fb.group({
+    nombres: ['', [Validators.required, Validators.maxLength(60)]],
+    apellidos: ['', [Validators.required, Validators.maxLength(60)]],
+    dni: ['', [Validators.required, Validators.pattern(PATRON_DNI)]],
+    email: ['', [Validators.required, Validators.email, Validators.maxLength(150)]],
+    telefono: ['', [Validators.required, Validators.pattern(PATRON_CELULAR)]],
+    direccion: ['', [Validators.required, Validators.minLength(5), Validators.maxLength(150)]],
+    distrito: ['', [Validators.required, Validators.maxLength(60)]],
+    provincia: ['Lima', [Validators.maxLength(60)]],
+    departamento: ['Lima', [Validators.maxLength(60)]],
+    referencia: ['', [Validators.maxLength(120)]],
+    tipoComprobante: ['BOLETA' as ComprobanteType],
+    ruc: [{ value: '', disabled: true }, [Validators.required, Validators.pattern(PATRON_RUC)]],
+    razonSocial: [{ value: '', disabled: true }, [Validators.required, Validators.minLength(3), Validators.maxLength(150)]],
+  });
 
-  /** Items del carrito (signal del CartService) */
-  cartItems = this.cartService.items;
+  protected readonly pago = this.fb.group({
+    tarjeta: this.fb.group({
+      numero: ['', [Validators.required, validadorTarjeta()]],
+      titular: ['', [Validators.required, Validators.maxLength(60)]],
+      vencimiento: ['', [Validators.required, validadorVencimiento()]],
+      cvv: ['', [Validators.required, Validators.pattern(/^\d{3,4}$/)]],
+    }),
+    billetera: this.fb.group({
+      celular: ['', [Validators.required, Validators.pattern(PATRON_CELULAR)]],
+      codigo: ['', [Validators.required, Validators.pattern(/^\d{6}$/)]],
+    }),
+  });
 
-  /** Totales calculados */
-  subtotal = this.cartService.subtotal;
-  igv = this.cartService.igv;
-  total = this.cartService.total;
+  // ---------- Derivados ----------
+  protected readonly esTarjeta = computed(() => this.metodo() === 'TARJETA_CREDITO' || this.metodo() === 'TARJETA_DEBITO');
+  private readonly numeroTarjeta = toSignal(this.pago.controls.tarjeta.controls.numero.valueChanges, { initialValue: '' });
+  protected readonly marca = computed(() => marcaTarjeta(this.numeroTarjeta()));
+  protected readonly esFactura = toSignal(
+    this.datos.controls.tipoComprobante.valueChanges.pipe(map((t) => t === 'FACTURA')),
+    { initialValue: false },
+  );
 
-  /** Estado de carga */
-  loading = signal(false);
-  submitting = signal(false);
+  /** Distrito escrito (con pausa) para cotizar el envío. */
+  protected readonly distrito = toSignal(
+    this.datos.controls.distrito.valueChanges.pipe(debounceTime(500), map((d) => d.trim()), distinctUntilChanged()),
+    { initialValue: '' },
+  );
 
-  /** Errores */
-  error = signal<string | null>(null);
-  formErrors = signal<Record<string, string>>({});
+  /** Prendas antiguas guardadas sin variante: no se pueden comprar. */
+  protected readonly sinVariante = computed(() => this.cart.items().filter((i) => !(Number(i.id) > 0)));
 
-  /** Paso actual del checkout */
-  currentStep = signal<'datos' | 'pago' | 'confirmacion'>('datos');
+  protected readonly lineasConProblema = computed(() => (this.cotizacion()?.items ?? []).filter((l) => !l.disponible));
 
-  /** Método de pago seleccionado */
-  selectedPaymentMethod = signal<PaymentMethod>('TARJETA_CREDITO');
+  protected readonly puedePagar = computed(() => {
+    const c = this.cotizacion();
+    return !!c && c.items.some((l) => l.disponible) && !this.lineasConProblema().length && !this.sinVariante().length;
+  });
 
-  /** Datos para Yape/Plin QR */
-  yapeQrData = signal<{ qrUrl: string; codigoOperacion: string; expiraEn: number } | null>(null);
-  yapePollingActive = signal(false);
-  yapeCountdown = signal(0);
+  protected readonly totalAPagar = computed(() => this.cotizacion()?.total ?? null);
 
-  /** ID de idempotencia para prevenir doble cobro */
-  idempotencyKey = signal<string>('');
+  /** Lo que se cotiza; `vuelta` fuerza una nueva cotización con los mismos datos. */
+  private readonly solicitud = computed<{ req: CotizacionRequest | null; vuelta: number }>(() => {
+    const vuelta = this.refrescar();
+    const items = this.payment.itemsParaApi(this.cart.items());
+    if (!items.length) return { req: null, vuelta };
+    return { req: { items, cuponCodigo: this.cart.cupon()?.codigo ?? null, distrito: this.distrito() || null }, vuelta };
+  });
 
-  /** Usuario autenticado (para pre-llenar formulario) */
-  currentUser = this.authService.currentUser;
-
-  /** Indica si hay items en el carrito */
-  hasItems = computed(() => this.cartItems().length > 0);
-
-  /** Total formateado */
-  totalFormatted = computed(() => `S/ ${this.total().toFixed(2)}`);
-
-  /** Métodos de pago disponibles */
-  paymentMethods: { value: PaymentMethod; label: string; icon: string; description: string }[] = [
-    {
-      value: 'TARJETA_CREDITO',
-      label: 'Tarjeta de Crédito / Débito',
-      icon: '💳',
-      description: 'Procesado por PayU (Visa, Mastercard, Amex, Diners)',
-    },
-    {
-      value: 'YAPE',
-      label: 'Yape',
-      icon: '📱',
-      description: 'Paga escaneando el código QR desde la app Yape',
-    },
-    {
-      value: 'PLIN',
-      label: 'Plin',
-      icon: '📱',
-      description: 'Paga escaneando el código QR desde la app Plin',
-    },
-  ];
-
-  // ==================== CICLO DE VIDA ====================
-
-  ngOnInit(): void {
-    this.initForm();
-    this.initIdempotencyKey();
-    this.prefillUserData();
-    this.checkCartEmpty();
-    this.subscribeToFormChanges();
-  }
-
-  ngOnDestroy(): void {
-    this.destroy$.next();
-    this.destroy$.complete();
-    this.stopYapePolling();
-  }
-
-  // ==================== INICIALIZACIÓN ====================
-
-  private initForm(): void {
-    this.checkoutForm = this.fb.group({
-      // Datos personales
-      dni: ['', [Validators.required, Validators.pattern(/^\d{8}$/)]],
-      nombres: ['', [Validators.required, Validators.minLength(2)]],
-      apellidos: ['', [Validators.required, Validators.minLength(2)]],
-      email: ['', [Validators.required, Validators.email]],
-      telefono: ['', [Validators.required, Validators.pattern(/^9\d{8}$/)]],
-
-      // Dirección
-      direccion: ['', [Validators.required, Validators.minLength(10)]],
-      distrito: ['', Validators.required],
-      provincia: ['', Validators.required],
-      departamento: ['', Validators.required],
-      referencia: [''],
-
-      // Tipo de comprobante
-      tipoComprobante: ['BOLETA' as ComprobanteType, Validators.required],
-      ruc: [''],
-      razonSocial: [''],
-
-      // Términos
-      terminos: [false, Validators.requiredTrue],
+  constructor() {
+    this.payment.obtenerConfig().pipe(takeUntilDestroyed()).subscribe((cfg) => {
+      this.config.set(cfg);
+      if (cfg.metodos?.length && !cfg.metodos.includes(this.metodo())) this.elegirMetodo(cfg.metodos[0]);
     });
-
-    // Validación condicional para RUC/Razón Social si es FACTURA
-    this.checkoutForm.get('tipoComprobante')?.valueChanges
-      .pipe(takeUntil(this.destroy$))
-      .subscribe((tipo) => {
-        const rucControl = this.checkoutForm.get('ruc');
-        const razonControl = this.checkoutForm.get('razonSocial');
-        if (tipo === 'FACTURA') {
-          rucControl?.setValidators([Validators.required, Validators.pattern(/^\d{11}$/)]);
-          razonControl?.setValidators([Validators.required, Validators.minLength(3)]);
-        } else {
-          rucControl?.clearValidators();
-          razonControl?.clearValidators();
-        }
-        rucControl?.updateValueAndValidity();
-        razonControl?.updateValueAndValidity();
-      });
+    this.elegirMetodo('TARJETA_CREDITO');
+    this.escucharCotizacion();
+    this.escucharFormulario();
+    this.prellenar();
   }
 
-  private initIdempotencyKey(): void {
-    this.idempotencyKey.set(this.paymentService.generarIdempotencyKey());
-  }
+  // ---------- Cotización ----------
 
-  private prefillUserData(): void {
-    const user = this.currentUser();
-    if (user) {
-      // El modelo UsuarioInfo tiene 'nombre' (singular) y opcionalmente 'apellidos'
-      this.checkoutForm.patchValue({
-        dni: user.dni || '',
-        nombres: user.nombre || '', // Campo se llama 'nombre' en el modelo
-        apellidos: user.apellidos || '',
-        email: user.email || '',
-        telefono: user.telefono || '',
-        direccion: user.direccion || '',
-        distrito: user.distrito || '',
-        provincia: user.provincia || '',
-        departamento: user.departamento || '',
-      });
-    }
-  }
-
-  private checkCartEmpty(): void {
-    if (!this.hasItems()) {
-      this.error.set('Tu carrito está vacío. Agrega productos antes de continuar.');
-      setTimeout(() => this.router.navigate(['/carrito']), 3000);
-    }
-  }
-
-  private subscribeToFormChanges(): void {
-    // Auto-consulta DNI (RENIEC) cuando se completa el campo
-    this.checkoutForm.get('dni')?.valueChanges
+  private escucharCotizacion(): void {
+    toObservable(this.solicitud)
       .pipe(
-        takeUntil(this.destroy$),
-        debounceTime(800),
-        distinctUntilChanged(),
-        switchMap((dni) => {
-          if (dni && dni.length === 8) {
-            return this.consultarDni(dni);
-          }
-          return of(null);
-        })
+        debounceTime(100),
+        distinctUntilChanged((a, b) => JSON.stringify(a) === JSON.stringify(b)),
+        map((s) => s.req),
+        switchMap((req) => {
+          if (!req) return of(null);
+          this.cotizando.set(true);
+          return this.payment.cotizar(req).pipe(
+            catchError((err) => {
+              this.errorCotizacion.set(mensajeError(err, 'No pudimos calcular el total. Inténtalo de nuevo.'));
+              return of(null);
+            }),
+          );
+        }),
+        takeUntilDestroyed(this.destroyRef),
       )
-      .subscribe((data) => {
-        if (data) {
-          this.checkoutForm.patchValue({
-            nombres: data.nombres || '',
-            apellidos: `${data.apellidoPaterno || ''} ${data.apellidoMaterno || ''}`.trim(),
-          });
+      .subscribe((c) => {
+        this.cotizando.set(false);
+        if (!c) return;
+        this.errorCotizacion.set(null);
+        this.cotizacion.set(c);
+        // Cupón que dejó de aplicar (vencido, monto mínimo…): se quita y se avisa.
+        if (c.cupon && !c.cupon.valido && this.cart.cupon()) {
+          this.cart.quitarCupon();
+          this.mensajeCupon.set({ tipo: 'error', texto: c.cupon.mensaje });
         }
       });
-
-    // Validación en tiempo real
-    this.checkoutForm.valueChanges
-      .pipe(takeUntil(this.destroy$), debounceTime(300))
-      .subscribe(() => this.validateForm());
   }
 
-  // ==================== CONSULTAS EXTERNAS ====================
-
-  /** Consulta DNI en RENIEC (vía backend proxy) */
-  private consultarDni(dni: string): Observable<any> {
-    return this.http.get(`${environment.apiBaseUrl}/consulta/dni/${dni}`).pipe(
-      catchError((err) => {
-        console.warn('Error consultando DNI:', err);
-        return of(null);
-      })
-    );
+  protected reintentarCotizacion(): void {
+    this.refrescar.update((n) => n + 1);
   }
 
-  // ==================== VALIDACIÓN ====================
+  /** Corrige la bolsa según la cotización: baja al stock disponible o quita lo agotado. */
+  protected ajustarBolsa(): void {
+    for (const linea of this.lineasConProblema()) {
+      const item = this.cart.items().find((i) => Number(i.id) === linea.varianteId);
+      if (!item) continue;
+      const clave = this.cart.claveDe(item);
+      if (linea.stockDisponible > 0 && linea.productoId) this.cart.actualizarCantidad(clave, linea.stockDisponible);
+      else this.cart.eliminar(clave);
+    }
+  }
 
-  private validateForm(): void {
-    const errors: Record<string, string> = {};
-    const form = this.checkoutForm;
+  protected quitarSinVariante(): void {
+    for (const item of this.sinVariante()) this.cart.eliminar(this.cart.claveDe(item));
+  }
 
-    Object.keys(form.controls).forEach((key) => {
-      const control = form.get(key);
-      if (control?.invalid && (control.dirty || control.touched)) {
-        errors[key] = this.getErrorMessage(key, control);
+  /** Datos de la línea cotizada para un ítem de la bolsa (precio y stock oficiales). */
+  protected lineaDe(item: CartItem): LineaCotizacion | undefined {
+    return this.cotizacion()?.items.find((l) => l.varianteId === Number(item.id));
+  }
+
+  protected aplicarCupon(evento: Event): void {
+    evento.preventDefault();
+    if (!this.codigoCupon().trim()) return;
+    this.validandoCupon.set(true);
+    this.mensajeCupon.set(null);
+    this.cart.aplicarCupon(this.codigoCupon()).subscribe((res) => {
+      this.validandoCupon.set(false);
+      if (res.valido) {
+        this.codigoCupon.set('');
+        this.mensajeCupon.set({ tipo: 'ok', texto: res.mensaje ?? `Cupón aplicado: ${res.porcentajeDescuento}% de descuento.` });
+      } else {
+        this.mensajeCupon.set({ tipo: 'error', texto: res.mensaje ?? 'El cupón no es válido.' });
+      }
+    });
+  }
+
+  protected quitarCupon(): void {
+    this.cart.quitarCupon();
+    this.mensajeCupon.set(null);
+  }
+
+  // ---------- Formulario ----------
+
+  private escucharFormulario(): void {
+    const { tipoComprobante, ruc, razonSocial, dni } = this.datos.controls;
+    tipoComprobante.valueChanges.pipe(takeUntilDestroyed()).subscribe((tipo) => {
+      if (tipo === 'FACTURA') {
+        ruc.enable();
+        razonSocial.enable();
+      } else {
+        ruc.disable();
+        razonSocial.disable();
       }
     });
 
-    this.formErrors.set(errors);
+    // Autocompletar nombres con el DNI y la razón social con el RUC (si el backend los encuentra).
+    dni.valueChanges
+      .pipe(
+        debounceTime(400),
+        distinctUntilChanged(),
+        filter((v) => PATRON_DNI.test(v) && (!this.datos.controls.nombres.value || !this.datos.controls.apellidos.value)),
+        switchMap((v) => this.http.get<{ encontrado: boolean; nombres?: string; apellidos?: string }>(`/api/consulta/dni/${v}`).pipe(catchError(() => of(null)))),
+        takeUntilDestroyed(),
+      )
+      .subscribe((r) => {
+        if (!r?.encontrado) return;
+        this.rellenarSiVacio({ nombres: r.nombres ?? '', apellidos: r.apellidos ?? '' });
+      });
+
+    ruc.valueChanges
+      .pipe(
+        debounceTime(400),
+        distinctUntilChanged(),
+        filter((v) => PATRON_RUC.test(v) && !razonSocial.value),
+        switchMap((v) => this.http.get<{ encontrado: boolean; razonSocial?: string }>(`/api/consulta/ruc/${v}`).pipe(catchError(() => of(null)))),
+        takeUntilDestroyed(),
+      )
+      .subscribe((r) => {
+        if (r?.encontrado && r.razonSocial) this.rellenarSiVacio({ razonSocial: r.razonSocial });
+      });
   }
 
-  private getErrorMessage(field: string, control: AbstractControl): string {
-    if (control.errors?.['required']) return 'Este campo es obligatorio';
-    if (control.errors?.['email']) return 'Email inválido';
-    if (control.errors?.['pattern']) {
-      if (field === 'dni') return 'DNI debe tener 8 dígitos';
-      if (field === 'ruc') return 'RUC debe tener 11 dígitos';
-      if (field === 'telefono') return 'Teléfono debe ser 9 dígitos empezando en 9';
+  /** Prellena con la sesión, el perfil (`/api/auth/me`) y la última dirección usada en este navegador. */
+  private prellenar(): void {
+    const usuario = this.auth.currentUser();
+    if (usuario) {
+      this.rellenarSiVacio({ email: usuario.email, ...separarNombre(usuario.nombre.includes('@') ? '' : usuario.nombre) });
     }
-    if (control.errors?.['minlength']) return `Mínimo ${control.errors['minlength'].requiredLength} caracteres`;
-    return 'Campo inválido';
-  }
+    const envio = this.leerEnvioGuardado();
+    if (envio) this.rellenarSiVacio(envio, true);
 
-  /** Verifica si el formulario de datos es válido */
-  isDatosValido(): boolean {
-    const requiredFields = ['dni', 'nombres', 'apellidos', 'email', 'telefono', 'direccion', 'distrito', 'provincia', 'departamento', 'tipoComprobante', 'terminos'];
-    const invalid = requiredFields.some((f) => this.checkoutForm.get(f)?.invalid);
-    if (this.checkoutForm.get('tipoComprobante')?.value === 'FACTURA') {
-      return !invalid && !this.checkoutForm.get('ruc')?.invalid && !this.checkoutForm.get('razonSocial')?.invalid;
-    }
-    return !invalid;
-  }
-
-  // ==================== NAVEGACIÓN PASOS ====================
-
-  nextStep(): void {
-    if (this.currentStep() === 'datos') {
-      if (!this.isDatosValido()) {
-        this.markFormGroupTouched();
-        this.error.set('Por favor completa todos los campos obligatorios');
-        return;
-      }
-      this.currentStep.set('pago');
-      this.error.set(null);
-    } else if (this.currentStep() === 'pago') {
-      this.currentStep.set('confirmacion');
-    }
-  }
-
-  prevStep(): void {
-    if (this.currentStep() === 'pago') this.currentStep.set('datos');
-    else if (this.currentStep() === 'confirmacion') this.currentStep.set('pago');
-  }
-
-  private markFormGroupTouched(): void {
-    Object.values(this.checkoutForm.controls).forEach((control) => {
-      control.markAsTouched();
-      control.markAsDirty();
+    this.auth.obtenerPerfil().pipe(takeUntilDestroyed()).subscribe({
+      next: (perfil) => {
+        const u = perfil?.usuario;
+        if (!u) return;
+        this.rellenarSiVacio({ dni: u.dni ?? '', telefono: u.telefono ?? '', email: u.email ?? '', ...separarNombre(u.nombre) });
+      },
+      error: () => undefined,
     });
   }
 
-  // ==================== SELECCIÓN MÉTODO DE PAGO ====================
-
-  selectPaymentMethod(method: PaymentMethod): void {
-    this.selectedPaymentMethod.set(method);
-    this.yapeQrData.set(null);
-    this.stopYapePolling();
+  private rellenarSiVacio(valores: Record<string, string | undefined>, inclusoPorDefecto = false): void {
+    for (const [campo, valor] of Object.entries(valores)) {
+      const control = this.datos.get(campo);
+      if (!control || !valor) continue;
+      const actual = String(control.value ?? '').trim();
+      const esPorDefecto = inclusoPorDefecto && (campo === 'provincia' || campo === 'departamento');
+      if ((!actual || esPorDefecto) && !control.dirty) control.setValue(valor);
+    }
   }
 
-  // ==================== PROCESAMIENTO DE PAGO ====================
+  private leerEnvioGuardado(): Record<string, string> | null {
+    try {
+      const raw = localStorage.getItem(CLAVE_ENVIO);
+      const datos = raw ? JSON.parse(raw) : null;
+      return datos && datos.email === this.auth.currentUser()?.email ? datos.envio : null;
+    } catch {
+      return null;
+    }
+  }
 
-  /** Inicia el proceso de pago según el método seleccionado */
-  procesarPago(): void {
-    if (this.submitting()) return;
-    this.submitting.set(true);
-    this.error.set(null);
+  private guardarEnvio(): void {
+    const v = this.datos.getRawValue();
+    const envio = { direccion: v.direccion, distrito: v.distrito, provincia: v.provincia, departamento: v.departamento, referencia: v.referencia };
+    try {
+      localStorage.setItem(CLAVE_ENVIO, JSON.stringify({ email: this.auth.currentUser()?.email, envio }));
+    } catch {
+      // sin almacenamiento
+    }
+  }
 
-    const formValue = this.checkoutForm.value;
-    const clienteData: CheckoutClienteData = {
-      dni: formValue.dni,
-      nombres: formValue.nombres,
-      apellidos: formValue.apellidos,
-      email: formValue.email,
-      telefono: formValue.telefono,
-      direccion: formValue.direccion,
-      distrito: formValue.distrito,
-      provincia: formValue.provincia,
-      departamento: formValue.departamento,
-      referencia: formValue.referencia,
-      tipoComprobante: formValue.tipoComprobante,
-      ruc: formValue.ruc || undefined,
-      razonSocial: formValue.razonSocial || undefined,
-    };
+  /** Mensaje de error de un control (solo si ya fue tocado). */
+  protected error(control: AbstractControl | null, campo: string): string | null {
+    if (!control || control.valid || control.disabled || !(control.touched || control.dirty)) return null;
+    const errores = control.errors ?? {};
+    if (errores['servidor']) return errores['servidor'];
+    const tipo = Object.keys(errores)[0];
+    if (tipo === 'maxlength') return `Máximo ${errores['maxlength'].requiredLength} caracteres.`;
+    return MENSAJES[campo]?.[tipo] ?? 'Revisa este dato.';
+  }
 
-    const items: CheckoutItem[] = this.cartItems().map((item) => ({
-      productoId: item.productoId!,
-      productoDetalleId: item.sku ? undefined : item.productoId,
-      nombre: item.nombre,
-      precio: item.precio,
-      cantidad: item.cantidad,
-      talla: item.talla,
-      color: item.color,
-      sku: item.sku,
-    }));
+  protected continuar(): void {
+    if (this.datos.invalid) {
+      this.datos.markAllAsTouched();
+      this.errorPaso1.set('Revisa los campos marcados en rojo.');
+      this.enfocarPrimerError();
+      return;
+    }
+    this.errorPaso1.set(null);
+    this.guardarEnvio();
+    this.paso.set(2);
+    this.irArriba();
+  }
 
-    const checkoutRequest: CheckoutRequest = {
-      cliente: clienteData,
-      items,
-      metodoPago: this.selectedPaymentMethod(),
-      total: this.total(),
-      idempotencyKey: this.idempotencyKey(),
-    };
+  protected editarDatos(): void {
+    this.paso.set(1);
+    this.irArriba();
+  }
 
-    // Validar monto mínimo
-    const montoValidacion = this.paymentService.validarMontoPayU(this.total());
-    if (!montoValidacion.valido) {
-      this.error.set(montoValidacion.mensaje || 'Monto inválido');
-      this.submitting.set(false);
+  // ---------- Pago ----------
+
+  protected elegirMetodo(metodo: PaymentMethod): void {
+    this.metodo.set(metodo);
+    const { tarjeta, billetera } = this.pago.controls;
+    if (metodo === 'YAPE' || metodo === 'PLIN') {
+      tarjeta.disable();
+      billetera.enable();
+    } else {
+      billetera.disable();
+      tarjeta.enable();
+    }
+    this.errorPago.set(null);
+  }
+
+  protected alEscribirTarjeta(evento: Event): void {
+    const input = evento.target as HTMLInputElement;
+    this.pago.controls.tarjeta.controls.numero.setValue(formatearTarjeta(input.value));
+  }
+
+  protected alEscribirVencimiento(evento: Event): void {
+    const input = evento.target as HTMLInputElement;
+    this.pago.controls.tarjeta.controls.vencimiento.setValue(formatearVencimiento(input.value));
+  }
+
+  /** Llena la tarjeta de prueba indicada (pasarela simulada). */
+  protected usarTarjeta(numero: string): void {
+    if (!this.esTarjeta()) this.elegirMetodo('TARJETA_CREDITO');
+    const { nombres, apellidos } = this.datos.getRawValue();
+    const anio = (new Date().getFullYear() + 3) % 100;
+    this.pago.controls.tarjeta.setValue({
+      numero: formatearTarjeta(numero),
+      titular: `${nombres} ${apellidos}`.trim().toUpperCase() || 'CLIENTE PRUEBA',
+      vencimiento: `12/${String(anio).padStart(2, '0')}`,
+      cvv: '123',
+    });
+    this.errorPago.set(null);
+  }
+
+  /** Llena la billetera (Yape/Plin) de prueba con el código indicado. */
+  protected usarBilletera(codigo: string): void {
+    if (this.esTarjeta()) this.elegirMetodo('YAPE');
+    this.pago.controls.billetera.setValue({ celular: this.config().billeteraPrueba.celular, codigo });
+    this.errorPago.set(null);
+  }
+
+  protected pagar(): void {
+    if (this.pagando()) return;
+    if (this.datos.invalid) {
+      this.editarDatos();
+      this.datos.markAllAsTouched();
+      return;
+    }
+    if (this.pago.invalid) {
+      this.pago.markAllAsTouched();
+      this.enfocarPrimerError();
+      return;
+    }
+    if (!this.puedePagar()) {
+      this.errorPago.set({ titulo: 'Revisa tu bolsa', mensaje: 'Hay prendas sin stock suficiente o el total aún no se calcula.' });
       return;
     }
 
-    // Procesar según método
-    switch (this.selectedPaymentMethod()) {
-      case 'TARJETA_CREDITO':
-      case 'TARJETA_DEBITO':
-        this.procesarPayU(checkoutRequest);
-        break;
-      case 'YAPE':
-      case 'PLIN':
-        this.procesarYapePlin(checkoutRequest);
-        break;
-      default:
-        this.error.set('Método de pago no soportado');
-        this.submitting.set(false);
-    }
-  }
-
-  /** Procesa pago con PayU (redirige a Thymeleaf actual) */
-  private procesarPayU(request: CheckoutRequest): void {
-    // Usa el endpoint Thymeleaf existente /pago/procesar-local
-    const params = this.paymentService.construirParamsPayUThymeleaf(
-      {
-        dni: request.cliente.dni,
-        nombres: request.cliente.nombres,
-        apellidos: request.cliente.apellidos,
-        email: request.cliente.email,
-        telefono: request.cliente.telefono,
-        direccion: request.cliente.direccion,
-        distrito: request.cliente.distrito,
-        provincia: request.cliente.provincia,
-        departamento: request.cliente.departamento,
-        tipoComprobante: request.cliente.tipoComprobante,
-        ruc: request.cliente.ruc,
-        razonSocial: request.cliente.razonSocial,
+    const solicitud = this.construirSolicitud();
+    this.pagando.set(true);
+    this.errorPago.set(null);
+    this.payment.pagar(solicitud).subscribe({
+      next: (res) => {
+        this.payment.guardarUltimaCompra(res);
+        this.pagado.set(true);
+        this.cart.vaciar();
+        this.toast.exito(`¡Pago aprobado! Tu pedido ${res.codigoSeguimiento} fue registrado.`);
+        this.router.navigate(['/pago-resultado'], { queryParams: { pedido: res.pedidoId }, replaceUrl: true });
       },
-      request.total,
-      request.idempotencyKey
-    );
-
-    // Redirige vía formulario auto-submit
-    this.paymentService.redirectToPayUThymeleaf(params);
-    // No hay loading porque navegamos fuera de la SPA
+      error: (err) => this.alFallarPago(err),
+    });
   }
 
-  /** Procesa pago con Yape/Plin (muestra QR + polling) */
-  private procesarYapePlin(request: CheckoutRequest): void {
-    const metodoYapePlin = request.metodoPago as 'YAPE' | 'PLIN';
-    this.paymentService.crearIntentoYapePlin(request.total, metodoYapePlin)
-      .pipe(takeUntil(this.destroy$))
-      .subscribe({
-        next: (response) => {
-          const qrUrl = this.paymentService.generarQrUrl(response.qrPayload);
-          this.yapeQrData.set({
-            qrUrl,
-            codigoOperacion: response.codigoOperacion,
-            expiraEn: response.expiraEnSegundos,
-          });
-          this.yapeCountdown.set(response.expiraEnSegundos);
-          this.startYapePolling(response.codigoOperacion);
-          this.currentStep.set('confirmacion'); // Muestra QR en paso confirmación
-          this.submitting.set(false);
-        },
-        error: (err) => {
-          console.error('Error creando intento Yape/Plin:', err);
-          this.error.set('No se pudo generar el código QR. Inténtalo de nuevo.');
-          this.submitting.set(false);
-        },
-      });
+  private construirSolicitud(): CheckoutRequest {
+    const d = this.datos.getRawValue();
+    const factura = d.tipoComprobante === 'FACTURA';
+    const metodo = this.metodo();
+    const t = this.pago.controls.tarjeta.getRawValue();
+    const b = this.pago.controls.billetera.getRawValue();
+    return {
+      items: this.payment.itemsParaApi(this.cart.items()),
+      cliente: {
+        nombres: d.nombres.trim(),
+        apellidos: d.apellidos.trim(),
+        dni: d.dni.trim(),
+        email: d.email.trim(),
+        telefono: d.telefono.trim(),
+      },
+      envio: {
+        direccion: d.direccion.trim(),
+        distrito: d.distrito.trim(),
+        provincia: d.provincia.trim() || null,
+        departamento: d.departamento.trim() || null,
+        referencia: d.referencia.trim() || null,
+      },
+      tipoComprobante: d.tipoComprobante,
+      ruc: factura ? d.ruc.trim() : null,
+      razonSocial: factura ? d.razonSocial.trim() : null,
+      cuponCodigo: this.cart.cupon()?.codigo ?? null,
+      pago: this.esTarjeta()
+        ? {
+            metodo,
+            numeroTarjeta: t.numero.replace(/\D/g, ''),
+            titular: t.titular.trim().toUpperCase(),
+            vencimiento: t.vencimiento,
+            cvv: t.cvv,
+          }
+        : { metodo, celular: b.celular, codigoAprobacion: b.codigo },
+      idempotencyKey: this.idempotencyKey,
+    };
   }
 
-  /** Inicia polling del estado de pago Yape/Plin */
-  private startYapePolling(codigoOperacion: string): void {
-    this.yapePollingActive.set(true);
-    const intervalMs = this.paymentService.getYapePlinConfig().pollingIntervalMs;
-    const maxAttempts = this.paymentService.getYapePlinConfig().pollingMaxAttempts;
+  private alFallarPago(err: { status?: number }): void {
+    this.pagando.set(false);
+    const status = err?.status ?? 0;
+    if (status === 401) return; // El interceptor lleva al login con ?volver=/pago (la bolsa se conserva).
+    const mensaje = mensajeError(err, 'No pudimos procesar el pago. Inténtalo de nuevo.');
+    // 400/402/409: no se creó nada ni se cobró → nuevo intento con otra clave de idempotencia.
+    if ([400, 402, 409].includes(status)) this.idempotencyKey = this.payment.generarIdempotencyKey();
 
-    let attempts = 0;
-    const poll = () => {
-      if (!this.yapePollingActive() || attempts >= maxAttempts) {
-        this.stopYapePolling();
-        if (attempts >= maxAttempts) {
-          this.error.set('El código QR ha expirado. Genera uno nuevo.');
+    if (status === 402) {
+      this.errorPago.set({ titulo: 'No se aprobó el pago', mensaje: `${mensaje} No se realizó ningún cobro: revisa los datos o prueba con otro medio de pago.` });
+      this.pago.controls.tarjeta.controls.cvv.reset('');
+      this.pago.controls.billetera.controls.codigo.reset('');
+    } else if (status === 409) {
+      this.errorPago.set({ titulo: 'Revisa tu bolsa', mensaje });
+      this.reintentarCotizacion();
+    } else if (status === 400) {
+      const campos = erroresDeCampo(err);
+      let enDatos = false;
+      for (const [campoApi, texto] of Object.entries(campos)) {
+        const nombre = CAMPOS_API[campoApi];
+        const control = nombre ? this.datos.get(nombre) : null;
+        if (control) {
+          control.setErrors({ servidor: texto });
+          control.markAsTouched();
+          enDatos = true;
         }
+      }
+      this.errorPago.set({ titulo: 'Revisa tus datos', mensaje });
+      if (enDatos) {
+        this.errorPaso1.set(mensaje);
+        this.paso.set(1);
+        this.enfocarPrimerError();
         return;
       }
-
-      this.paymentService.consultarEstadoYapePlin(codigoOperacion)
-        .pipe(takeUntil(this.destroy$))
-        .subscribe({
-          next: (estado) => {
-            attempts++;
-            if (estado.estado === 'APROBADO') {
-              this.stopYapePolling();
-              this.onPagoExitoso(estado);
-            } else if (estado.estado === 'RECHAZADO' || estado.estado === 'ERROR') {
-              this.stopYapePolling();
-              this.error.set(`Pago ${estado.estado.toLowerCase()}. Inténtalo de nuevo.`);
-            } else {
-              // PENDIENTE - continuar polling
-              this.yapeCountdown.set(Math.max(0, this.yapeQrData()?.expiraEn || 0 - attempts * (intervalMs / 1000)));
-              setTimeout(poll, intervalMs);
-            }
-          },
-          error: () => {
-            attempts++;
-            setTimeout(poll, intervalMs);
-          },
-        });
-    };
-
-    poll();
+    } else {
+      this.errorPago.set({ titulo: 'No pudimos completar el pago', mensaje });
+    }
+    setTimeout(() => this.host.nativeElement.querySelector<HTMLElement>('#error-pago')?.focus(), 30);
   }
 
-  private stopYapePolling(): void {
-    this.yapePollingActive.set(false);
+  // ---------- Utilidades de vista ----------
+
+  private enfocarPrimerError(): void {
+    setTimeout(() => {
+      const campo = this.host.nativeElement.querySelector<HTMLElement>('input.ng-invalid, select.ng-invalid, textarea.ng-invalid');
+      campo?.focus();
+    }, 30);
   }
 
-  /** Callback cuando el pago Yape/Plin es exitoso */
-  private onPagoExitoso(estado: any): void {
-    // Navegar a página de resultado con parámetros simulados
-    const resultado: PagoResultado = {
-      exito: true,
-      estado: 'APROBADO',
-      mensaje: '¡Pago aprobado! Tu pedido ha sido confirmado.',
-      ventaId: 0, // Se obtendrá del backend en página resultado
-      metodoPago: this.selectedPaymentMethod(),
-      monto: this.total(),
-      fecha: new Date().toISOString(),
-    };
-    // Guardar en sessionStorage para la página de resultado
-    sessionStorage.setItem('pagoResultado', JSON.stringify(resultado));
-    this.router.navigate(['/pago-resultado'], { queryParams: { estado: 'EXITOSO' } });
+  private irArriba(): void {
+    setTimeout(() => this.host.nativeElement.querySelector('.lm-steps')?.scrollIntoView({ block: 'start' }), 0);
   }
 
-  // ==================== ACCIONES SECUNDARIAS ====================
-
-  /** Genera un nuevo código QR para Yape/Plin */
-  regenerarQr(): void {
-    this.yapeQrData.set(null);
-    this.procesarPago();
-  }
-
-  /** Cancela el proceso y vuelve al carrito */
-  cancelar(): void {
-    this.stopYapePolling();
-    this.router.navigate(['/carrito']);
-  }
-
-  /** Confirma el pedido en el paso final */
-  confirmarPedido(): void {
-    // Para PayU ya se redirigió, para Yape/Plin ya se hizo polling
-    // Este botón es solo para mostrar resumen final
-    this.procesarPago();
-  }
-
-  // ==================== HELPERS TEMPLATE ====================
-
-  getFieldError(field: string): string | null {
-    return this.formErrors()[field] || null;
-  }
-
-  isFieldInvalid(field: string): boolean {
-    const control = this.checkoutForm.get(field);
-    return !!(control?.invalid && (control.dirty || control.touched));
-  }
-
-  formatCountdown(seconds: number): string {
-    const mins = Math.floor(seconds / 60);
-    const secs = seconds % 60;
-    return `${mins}:${secs.toString().padStart(2, '0')}`;
-  }
-
-  getProgressPercentage(): number {
-    const steps = ['datos', 'pago', 'confirmacion'];
-    return ((steps.indexOf(this.currentStep()) + 1) / steps.length) * 100;
+  protected valor(evento: Event): string {
+    return (evento.target as HTMLInputElement).value;
   }
 }

@@ -1,0 +1,195 @@
+<div class="container lm-cart-page">
+  <header class="lm-page-header">
+    <nav aria-label="Ruta de navegación">
+      <ol class="lm-breadcrumb">
+        <li><a routerLink="/">Inicio</a></li>
+        <li aria-current="page">Bolsa de compras</li>
+      </ol>
+    </nav>
+    <h1 class="lm-page-header__title">Tu bolsa</h1>
+    @if (!cart.estaVacia()) {
+      <p class="lm-page-header__meta">{{ cart.totalItems() }} {{ cart.totalItems() === 1 ? 'producto' : 'productos' }}</p>
+    }
+  </header>
+
+  @if (cart.estaVacia()) {
+    <app-empty-state icono="bag" titulo="Tu bolsa está vacía"
+                     mensaje="Aún no agregas prendas. Explora la colección y encuentra tu próximo favorito.">
+      <a routerLink="/productos" class="lm-btn lm-btn--dark">Ver colección</a>
+      <a routerLink="/productos" [queryParams]="{ favoritos: 1 }" class="lm-btn lm-btn--outline">Mis favoritos</a>
+    </app-empty-state>
+  } @else {
+    <div class="lm-cart">
+      <!-- Productos -->
+      <section class="lm-cart__items" aria-labelledby="titulo-items">
+        <h2 id="titulo-items" class="lm-visually-hidden">Productos en tu bolsa</h2>
+        <ul class="lm-cart__list">
+          @for (item of cart.items(); track clave(item)) {
+            <li class="lm-cart-item">
+              <a class="lm-cart-item__thumb" [routerLink]="['/producto', item.productoId]" tabindex="-1" aria-hidden="true">
+                <img [src]="item.imagen || respaldo" alt="" width="120" height="160" loading="lazy" appImgFallback />
+              </a>
+              <div class="lm-cart-item__info">
+                <a class="lm-cart-item__name" [routerLink]="['/producto', item.productoId]">{{ item.nombre }}</a>
+                <p class="lm-cart-item__meta">
+                  @if (item.color) { <span>Color: {{ item.color }}</span> }
+                  @if (item.talla) { <span>Talla: {{ item.talla }}</span> }
+                  @if (item.marca) { <span>Marca: {{ item.marca }}</span> }
+                </p>
+                <p class="lm-cart-item__unit"><app-price [monto]="item.precio" tamano="sm" /> c/u</p>
+              </div>
+              <div class="lm-cart-item__qty">
+                <app-quantity-stepper [valor]="item.cantidad" [max]="item.stockMaximo || 99"
+                                      [etiqueta]="'Cantidad de ' + item.nombre"
+                                      (valorChange)="cart.actualizarCantidad(clave(item), $event)" />
+                <button type="button" class="lm-btn lm-btn--link lm-btn--sm" (click)="cart.eliminar(clave(item))"
+                        [attr.aria-label]="'Quitar ' + item.nombre">
+                  Quitar
+                </button>
+              </div>
+              <div class="lm-cart-item__total">
+                <app-price [monto]="item.precio * item.cantidad" />
+              </div>
+            </li>
+          }
+        </ul>
+
+        <div class="lm-cart__actions">
+          <a routerLink="/productos" class="lm-link"><i class="bi bi-arrow-left" aria-hidden="true"></i> Seguir comprando</a>
+          @if (confirmandoVaciar()) {
+            <span class="lm-cart__confirm" role="group" aria-label="Confirmar vaciar bolsa">
+              ¿Vaciar la bolsa?
+              <button type="button" class="lm-btn lm-btn--dark lm-btn--sm" (click)="vaciar()">Sí, vaciar</button>
+              <button type="button" class="lm-btn lm-btn--ghost lm-btn--sm" (click)="confirmandoVaciar.set(false)">Cancelar</button>
+            </span>
+          } @else {
+            <button type="button" class="lm-btn lm-btn--ghost lm-btn--sm" (click)="confirmandoVaciar.set(true)">
+              <i class="bi bi-trash3" aria-hidden="true"></i> Vaciar bolsa
+            </button>
+          }
+        </div>
+      </section>
+
+      <!-- Resumen -->
+      <aside class="lm-cart__summary" aria-labelledby="titulo-resumen">
+        <div class="lm-card lm-card--surface">
+          <h2 id="titulo-resumen" class="lm-card__title">Resumen del pedido</h2>
+
+          <div class="lm-cart__shipping-goal">
+            @if (cart.faltaParaEnvioGratis() > 0) {
+              <p>Agrega <strong><app-price [monto]="cart.faltaParaEnvioGratis()" tamano="sm" /></strong> más y obtén <strong>envío gratis</strong>.</p>
+            } @else {
+              <p><i class="bi bi-check-circle-fill" aria-hidden="true"></i> ¡Tienes <strong>envío gratis</strong>!</p>
+            }
+            <div class="lm-cart__bar" role="progressbar" aria-label="Progreso hacia el envío gratis"
+                 [attr.aria-valuenow]="progresoEnvio()" aria-valuemin="0" aria-valuemax="100">
+              <span [style.width.%]="progresoEnvio()"></span>
+            </div>
+          </div>
+
+          <!-- Cupón -->
+          <div class="lm-cart__block">
+            <h3 class="lm-cart__block-title">Cupón de descuento</h3>
+            @if (cart.cupon(); as cupon) {
+              <div class="lm-cart__applied">
+                <span class="lm-badge lm-badge--success"><i class="bi bi-tag" aria-hidden="true"></i> {{ cupon.codigo }}</span>
+                <span>−{{ cupon.porcentajeDescuento }}%</span>
+                <button type="button" class="lm-btn lm-btn--link lm-btn--sm" (click)="quitarCupon()">Quitar</button>
+              </div>
+            } @else {
+              <form (submit)="aplicarCupon($event)">
+                <label for="cupon" class="lm-visually-hidden">Código de cupón</label>
+                <div class="lm-input-group">
+                  <input id="cupon" class="lm-input" placeholder="Ej. LMLL10" autocomplete="off" [value]="codigoCupon()"
+                         (input)="codigoCupon.set(valor($event))" [attr.aria-invalid]="mensajeCupon()?.tipo === 'error' ? true : null"
+                         aria-describedby="cupon-mensaje" />
+                  <button type="submit" class="lm-btn lm-btn--dark" [disabled]="validandoCupon() || !codigoCupon().trim()">
+                    @if (validandoCupon()) { <span class="lm-spinner" aria-hidden="true"></span> } Aplicar
+                  </button>
+                </div>
+              </form>
+            }
+            <div id="cupon-mensaje" aria-live="polite">
+              @if (mensajeCupon(); as m) {
+                <p [class]="m.tipo === 'ok' ? 'lm-cart__ok' : 'lm-error'">{{ m.texto }}</p>
+              }
+            </div>
+          </div>
+
+          <!-- Envío -->
+          <div class="lm-cart__block">
+            <h3 class="lm-cart__block-title">Estimar envío</h3>
+            <form (submit)="calcularEnvio($event)">
+              <label for="distrito" class="lm-visually-hidden">Distrito o ciudad</label>
+              <div class="lm-input-group">
+                <input id="distrito" class="lm-input" list="lista-distritos" placeholder="Distrito o ciudad"
+                       autocomplete="address-level2" [value]="distrito()" (input)="distrito.set(valor($event))"
+                       aria-describedby="envio-mensaje" />
+                <button type="submit" class="lm-btn lm-btn--outline" [disabled]="calculandoEnvio()">
+                  @if (calculandoEnvio()) { <span class="lm-spinner" aria-hidden="true"></span> } Calcular
+                </button>
+              </div>
+              <datalist id="lista-distritos">
+                @for (d of distritos; track d) { <option [value]="d"></option> }
+              </datalist>
+            </form>
+            <div id="envio-mensaje" aria-live="polite">
+              @if (errorEnvio()) {
+                <p class="lm-error">{{ errorEnvio() }}</p>
+              } @else if (cart.envio(); as envio) {
+                <p class="lm-cart__envio">
+                  <i class="bi bi-truck" aria-hidden="true"></i>
+                  {{ envio.zona }} · {{ envio.tiempoEstimado }}
+                  <button type="button" class="lm-btn lm-btn--link lm-btn--sm" (click)="cart.quitarEnvio()">Cambiar</button>
+                </p>
+              }
+            </div>
+          </div>
+
+          <!-- Totales -->
+          <dl class="lm-cart__totals">
+            <div><dt>Productos</dt><dd><app-price [monto]="cart.importeProductos()" /></dd></div>
+            @if (cart.descuento() > 0) {
+              <div class="lm-cart__discount"><dt>Descuento ({{ cart.cupon()?.codigo }})</dt><dd>− <app-price [monto]="cart.descuento()" /></dd></div>
+            }
+            <div>
+              <dt>Envío</dt>
+              <dd>
+                @if (cart.faltaParaEnvioGratis() === 0) {
+                  <span class="lm-cart__free">Gratis</span>
+                } @else if (cart.envio()) {
+                  <app-price [monto]="cart.costoEnvio()" />
+                } @else {
+                  <span class="lm-muted">Por calcular</span>
+                }
+              </dd>
+            </div>
+            <div class="lm-cart__grand"><dt>Total</dt><dd><app-price [monto]="cart.total()" tamano="lg" /></dd></div>
+            <div class="lm-cart__igv"><dt>Incluye IGV (18 %)</dt><dd><app-price [monto]="cart.igv()" tamano="sm" /></dd></div>
+          </dl>
+
+          <a routerLink="/pago" class="lm-btn lm-btn--primary lm-btn--lg lm-btn--block">
+            Ir a pagar <i class="bi bi-lock" aria-hidden="true"></i>
+          </a>
+          <p class="lm-cart__secure">
+            <i class="bi bi-shield-check" aria-hidden="true"></i> Pago seguro con tarjeta, Yape o Plin
+          </p>
+        </div>
+      </aside>
+    </div>
+
+    @if (sugeridos().length) {
+      <section class="lm-section lm-section--tight" aria-labelledby="titulo-sugeridos">
+        <div class="lm-section-header">
+          <h2 id="titulo-sugeridos" class="lm-section-header__title">También te puede gustar</h2>
+          <a routerLink="/productos" class="lm-link lm-link--caps">Ver colección</a>
+        </div>
+        <ul class="lm-product-grid">
+          @for (p of sugeridos(); track p.id) {
+            <li><app-product-card [producto]="p" [conVistaRapida]="false" /></li>
+          }
+        </ul>
+      </section>
+    }
+  }
+</div>

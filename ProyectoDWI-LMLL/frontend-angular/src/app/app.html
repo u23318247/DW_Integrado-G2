@@ -1,13 +1,21 @@
-<!-- Header de Navegación Principal -->
-<app-header></app-header>
+<a class="lm-skip-link" href="#contenido" (click)="saltarAlContenido($event)">Saltar al contenido</a>
 
-<!-- Outlet para rutas lazy-loaded -->
-<main>
-  <router-outlet></router-outlet>
+<!-- Encabezado: avisos, logo, navegación, buscador, cuenta y bolsa (el panel /admin usa su propio layout) -->
+@if (!enPanel()) {
+  <app-header />
+}
+
+<!-- Páginas (rutas lazy en app.routes.ts) -->
+<main id="contenido" class="lm-main" tabindex="-1">
+  <router-outlet />
 </main>
 
-<!-- Footer de Marca -->
-<app-footer></app-footer>
+@if (!enPanel()) {
+  <app-footer />
 
-<!-- Carrito Lateral (Drawer) - Global para todas las rutas -->
-<app-cart-drawer></app-cart-drawer>
+  <!-- Bolsa lateral global -->
+  <app-cart-drawer />
+}
+
+<!-- Avisos flotantes -->
+<app-toasts />

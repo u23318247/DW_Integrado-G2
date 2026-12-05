@@ -6,56 +6,52 @@ import { ConfigService } from './config.service';
 import { slugify } from '../shared/utils';
 
 export interface CategoriaItem extends Categoria {
-    slug: string;
+  /** Slug para URLs: "Joyería y Pines" → "joyeria-y-pines". */
+  slug: string;
 }
 
+/** Categorías de la tienda (`GET /api/categorias`), cacheadas y con slug para la URL. */
 @Injectable({ providedIn: 'root' })
 export class CategoriaService {
-    private readonly http = inject(HttpClient);
-    private readonly config = inject(ConfigService);
+  private readonly http = inject(HttpClient);
+  private readonly config = inject(ConfigService);
 
-    private readonly _categorias = signal<CategoriaItem[]>([]);
-    private readonly _cargando = signal<boolean>(false);
-    private readonly _error = signal<string | null>(null);
+  private readonly _categorias = signal<CategoriaItem[]>([]);
+  private readonly _cargando = signal<boolean>(false);
+  private readonly _error = signal<string | null>(null);
+  private peticion$?: Observable<CategoriaItem[]>;
 
-    readonly categorias = this._categorias.asReadonly();
-    readonly cargando = this._cargando.asReadonly();
-    readonly error = this._error.asReadonly();
+  readonly categorias = this._categorias.asReadonly();
+  readonly cargando = this._cargando.asReadonly();
+  readonly error = this._error.asReadonly();
 
-    readonly mapaPorSlug = computed(() => {
-        const map = new Map<string, CategoriaItem>();
-        for (const cat of this._categorias()) {
-            map.set(cat.slug, cat);
-        }
-        return map;
-    });
+  readonly mapaPorSlug = computed(() => new Map(this._categorias().map((c) => [c.slug, c])));
 
-    cargarCategorias(): Observable<CategoriaItem[]> {
-        this._cargando.set(true);
-        this._error.set(null);
+  /** Carga las categorías una sola vez (las siguientes llamadas reutilizan la respuesta). */
+  cargarCategorias(): Observable<CategoriaItem[]> {
+    if (this._categorias().length) return of(this._categorias());
+    if (this.peticion$) return this.peticion$;
 
-        return this.http.get<Categoria[]>(this.config.apiUrl('/categorias')).pipe(
-            map((items) =>
-                (items ?? []).map((item) => ({
-                    ...item,
-                    slug: slugify(item.nombre),
-                }))
-            ),
-            tap((normalizadas) => {
-                this._categorias.set(normalizadas);
-                this._cargando.set(false);
-            }),
-            catchError((err) => {
-                this._error.set('No se pudieron cargar las categorías.');
-                this._cargando.set(false);
-                return of([]);
-            }),
-            shareReplay({ bufferSize: 1, refCount: true })
-        );
-    }
+    this._cargando.set(true);
+    this._error.set(null);
+    this.peticion$ = this.http.get<Categoria[]>(this.config.apiUrl('/categorias')).pipe(
+      map((items) => (items ?? []).map((item) => ({ ...item, slug: slugify(item.nombre) }))),
+      tap((normalizadas) => {
+        this._categorias.set(normalizadas);
+        this._cargando.set(false);
+      }),
+      catchError(() => {
+        this._error.set('No se pudieron cargar las categorías.');
+        this._cargando.set(false);
+        this.peticion$ = undefined;
+        return of([]);
+      }),
+      shareReplay({ bufferSize: 1, refCount: false }),
+    );
+    return this.peticion$;
+  }
 
-    buscarPorSlug(slug: string): CategoriaItem | undefined {
-        const normalizado = slugify(slug);
-        return this.mapaPorSlug().get(normalizado);
-    }
+  buscarPorSlug(slug: string): CategoriaItem | undefined {
+    return this.mapaPorSlug().get(slugify(slug));
+  }
 }

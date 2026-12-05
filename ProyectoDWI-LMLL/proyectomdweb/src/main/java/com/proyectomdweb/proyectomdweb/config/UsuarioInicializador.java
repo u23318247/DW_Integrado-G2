@@ -5,6 +5,7 @@ import com.proyectomdweb.proyectomdweb.repository.UsuarioRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.boot.CommandLineRunner;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.core.annotation.Order;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Component;
@@ -21,6 +22,8 @@ import org.springframework.transaction.annotation.Transactional;
 @Slf4j
 @Component
 @Order(1)
+// Solo fuera de producción: en prod app.semilla.usuarios-prueba=false (cuentas con clave conocida)
+@ConditionalOnProperty(name = "app.semilla.usuarios-prueba", havingValue = "true", matchIfMissing = true)
 @RequiredArgsConstructor
 public class UsuarioInicializador implements CommandLineRunner {
 

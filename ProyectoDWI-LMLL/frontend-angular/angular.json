@@ -43,7 +43,6 @@
           "builder": "@angular/build:application",
           "options": {
             "browser": "src/main.ts",
-            "server": "src/main.server.ts",
             "tsConfig": "tsconfig.app.json",
             "inlineStyleLanguage": "scss",
             "assets": [
@@ -57,6 +56,12 @@
             ],
             "optimization": {
               "fonts": false
+            },
+            "outputPath": "dist/frontend-angular",
+            "stylePreprocessorOptions": {
+              "includePaths": [
+                "src"
+              ]
             }
           },
           "configurations": {
@@ -64,13 +69,13 @@
               "budgets": [
                 {
                   "type": "initial",
-                  "maximumWarning": "500kB",
+                  "maximumWarning": "600kB",
                   "maximumError": "1MB"
                 },
                 {
                   "type": "anyComponentStyle",
-                  "maximumWarning": "4kB",
-                  "maximumError": "8kB"
+                  "maximumWarning": "8kB",
+                  "maximumError": "16kB"
                 }
               ],
               "outputHashing": "none"
@@ -98,25 +103,10 @@
             "proxyConfig": "proxy.conf.json"
           }
         },
-        "server": {
-          "builder": "@angular/build:application",
+        "test": {
+          "builder": "@angular/build:unit-test",
           "options": {
-            "outputPath": "dist/frontend-angular/server",
-            "main": "src/main.server.ts",
-            "tsConfig": "tsconfig.server.json"
-          }
-        },
-        "serve-ssr": {
-          "builder": "@angular/build:dev-server",
-          "options": {
-            "buildTarget": "frontend-angular:server"
-          }
-        },
-        "prerender": {
-          "builder": "@angular/build:application",
-          "options": {
-            "buildTarget": "frontend-angular:server",
-            "routesFile": "src/routes.txt"
+            "tsConfig": "tsconfig.spec.json"
           }
         }
       }

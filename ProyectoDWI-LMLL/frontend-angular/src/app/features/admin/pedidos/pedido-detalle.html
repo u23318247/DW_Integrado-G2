@@ -1,0 +1,149 @@
+<a class="adm-back" routerLink="/admin/pedidos"><i class="bi bi-arrow-left" aria-hidden="true"></i> Pedidos</a>
+
+@if (cargando()) {
+  <div class="pd-cargando" role="status">
+    <span class="lm-spinner" aria-hidden="true"></span> Cargando el pedido…
+  </div>
+} @else if (error(); as mensaje) {
+  <div class="lm-alert lm-alert--danger" role="alert">
+    <i class="bi bi-exclamation-circle" aria-hidden="true"></i>
+    <span class="flex-grow-1">{{ mensaje }}</span>
+    <button type="button" class="lm-btn lm-btn--link" (click)="cargar()">Reintentar</button>
+  </div>
+} @else if (pedido(); as p) {
+  <header class="adm-page-header">
+    <div>
+      <h1 class="adm-page-header__title">
+        Pedido <span class="adm-code pd-titulo-codigo">{{ p.codigoSeguimiento }}</span>
+      </h1>
+      <p class="adm-page-header__meta">
+        N.º {{ p.id }} · {{ p.fecha | date: 'dd/MM/yyyy HH:mm' }} · <app-estado-pedido [estado]="p.estado" />
+      </p>
+    </div>
+    <div class="adm-page-header__actions">
+      @if (puedeVerComprobante && p.comprobante) {
+        <button type="button" class="lm-btn lm-btn--outline lm-btn--sm" (click)="verComprobante()" [disabled]="descargando()">
+          @if (descargando()) { <span class="lm-spinner" aria-hidden="true"></span> } @else { <i class="bi bi-file-earmark-pdf" aria-hidden="true"></i> }
+          Comprobante PDF
+        </button>
+      }
+    </div>
+  </header>
+
+  <!-- Estado y acciones -->
+  <section class="adm-panel pd-estado" aria-labelledby="pd-estado-t">
+    <div class="adm-panel__body">
+      <h2 class="lm-visually-hidden" id="pd-estado-t">Estado del pedido</h2>
+      <ol class="pd-pasos">
+        @for (paso of p.pasos; track paso.estado) {
+          <li class="pd-paso" [class.is-done]="paso.completado" [class.is-actual]="paso.actual" [class.is-cancelado]="paso.estado === 'CANCELADO'"
+              [attr.aria-current]="paso.actual ? 'step' : null">
+            <span class="pd-paso__punto" aria-hidden="true">
+              @if (paso.estado === 'CANCELADO') { <i class="bi bi-x-lg"></i> } @else if (paso.completado) { <i class="bi bi-check-lg"></i> }
+            </span>
+            <span class="pd-paso__titulo">{{ paso.titulo }}</span>
+          </li>
+        }
+      </ol>
+      <p class="pd-estado__desc">{{ p.estadoDescripcion }}</p>
+      <div class="pd-estado__acciones">
+        <app-acciones-pedido [pedido]="p" (actualizado)="pedido.set($event)" />
+      </div>
+    </div>
+  </section>
+
+  <div class="pd-grid">
+    <!-- Prendas -->
+    <section class="adm-panel" aria-labelledby="pd-items-t">
+      <header class="adm-panel__header">
+        <h2 class="adm-panel__title" id="pd-items-t">Prendas</h2>
+        <span class="adm-sub">{{ p.cantidadPrendas }} {{ p.cantidadPrendas === 1 ? 'unidad' : 'unidades' }}</span>
+      </header>
+      <ul class="pd-items">
+        @for (item of p.items; track $index) {
+          <li class="pd-item">
+            <img class="adm-thumb" [src]="item.imagen ?? ''" appImgFallback alt="" width="40" height="52" />
+            <div class="pd-item__info">
+              <span class="pd-item__nombre">{{ item.nombre }}</span>
+              <span class="adm-sub">
+                Talla {{ item.talla ?? '—' }} · {{ item.color ?? '—' }}
+                @if (item.sku) { · <span class="adm-code">{{ item.sku }}</span> }
+              </span>
+            </div>
+            <span class="pd-item__cant">{{ item.cantidad }} × {{ item.precio | currency: 'PEN' : 'S/ ' }}</span>
+            <strong class="pd-item__total">{{ item.subtotal | currency: 'PEN' : 'S/ ' }}</strong>
+          </li>
+        } @empty {
+          <li class="adm-table-empty">Pedido antiguo sin detalle de prendas.</li>
+        }
+      </ul>
+      <dl class="pd-totales">
+        @if (p.items.length) {
+          <div><dt>Prendas</dt><dd>{{ sumaPrendas() | currency: 'PEN' : 'S/ ' }}</dd></div>
+          @if (ajustes(); as a) {
+            <div><dt>{{ a > 0 ? 'Envío (neto de descuentos)' : 'Descuento (neto de envío)' }}</dt><dd>{{ a | currency: 'PEN' : 'S/ ' }}</dd></div>
+          } @else {
+            <div><dt>Envío</dt><dd>Gratis</dd></div>
+          }
+        }
+        @if (p.comprobante; as c) {
+          <div class="pd-totales__sub"><dt>Op. gravada</dt><dd>{{ c.subtotal | currency: 'PEN' : 'S/ ' }}</dd></div>
+          <div class="pd-totales__sub"><dt>IGV (18 %)</dt><dd>{{ c.igv | currency: 'PEN' : 'S/ ' }}</dd></div>
+        }
+        <div class="pd-totales__total"><dt>Total cobrado</dt><dd>{{ p.total | currency: 'PEN' : 'S/ ' }}</dd></div>
+      </dl>
+    </section>
+
+    <div class="pd-lateral">
+      <section class="adm-panel" aria-labelledby="pd-cliente-t">
+        <header class="adm-panel__header"><h2 class="adm-panel__title" id="pd-cliente-t">Cliente</h2></header>
+        <div class="adm-panel__body">
+          @if (p.cliente; as c) {
+            <dl class="adm-dl">
+              <dt>Nombre</dt><dd>{{ c.nombre }}</dd>
+              <dt>Correo</dt><dd><a [href]="'mailto:' + c.email">{{ c.email }}</a></dd>
+              <dt>Celular</dt><dd>{{ c.telefono || '—' }}</dd>
+              <dt>DNI</dt><dd>{{ c.dni || '—' }}</dd>
+            </dl>
+          } @else {
+            <p class="adm-sub m-0">Sin datos del cliente.</p>
+          }
+        </div>
+      </section>
+
+      <section class="adm-panel" aria-labelledby="pd-envio-t">
+        <header class="adm-panel__header"><h2 class="adm-panel__title" id="pd-envio-t">Envío</h2></header>
+        <div class="adm-panel__body">
+          <dl class="adm-dl">
+            <dt>Dirección</dt><dd>{{ p.direccionEnvio || '—' }}</dd>
+            <dt>Contacto</dt>
+            <dd>
+              @if (p.telefonoContacto) { <a [href]="'tel:' + p.telefonoContacto">{{ p.telefonoContacto }}</a> } @else { — }
+            </dd>
+          </dl>
+          @if (p.estado === 'ENVIADO') {
+            <p class="lm-help mt-3 mb-0"><i class="bi bi-shield-lock" aria-hidden="true"></i> Al entregar, pide al cliente su PIN de 4 dígitos.</p>
+          }
+        </div>
+      </section>
+
+      @if (p.comprobante; as c) {
+        <section class="adm-panel" aria-labelledby="pd-comp-t">
+          <header class="adm-panel__header"><h2 class="adm-panel__title" id="pd-comp-t">Comprobante</h2></header>
+          <div class="adm-panel__body">
+            <dl class="adm-dl">
+              <dt>{{ c.tipo === 'FACTURA' ? 'Factura' : 'Boleta' }}</dt><dd class="adm-code">{{ c.serieCorrelativo }}</dd>
+              <dt>Emitido</dt><dd>{{ c.fechaEmision | date: 'dd/MM/yyyy HH:mm' }}</dd>
+              <dt>Pago</dt><dd>{{ metodoPago() }}</dd>
+            </dl>
+            @if (puedeVerComprobante) {
+              <button type="button" class="lm-btn lm-btn--link mt-3" (click)="verComprobante()" [disabled]="descargando()">
+                Abrir PDF
+              </button>
+            }
+          </div>
+        </section>
+      }
+    </div>
+  </div>
+}

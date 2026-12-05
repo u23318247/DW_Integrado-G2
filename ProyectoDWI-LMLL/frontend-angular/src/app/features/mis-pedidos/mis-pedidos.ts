@@ -1,247 +1,184 @@
-import {
-  Component,
-  OnInit,
-  OnDestroy,
-  inject,
-  signal,
-  computed,
-  effect,
-} from '@angular/core';
-import { CommonModule } from '@angular/common';
-import { RouterLink, Router } from '@angular/router';
-import { Subject, takeUntil, switchMap, catchError, of } from 'rxjs';
-
+import { Component, DestroyRef, computed, inject, signal } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { ActivatedRoute, RouterLink } from '@angular/router';
 import { AuthService } from '../../services/auth.service';
 import { CartService } from '../../services/cart.service';
-import { OrderService, PedidosResponse, PedidoResumen, PedidoDetalle, OrderStatus } from '../../services/order.service';
+import { OrderService } from '../../services/order.service';
+import { ToastService } from '../../services/toast.service';
+import { OrderStatus, Pedido, getOrderStatusLabel } from '../../models/payment';
+import {
+  EmptyStateComponent,
+  FechaLmllPipe,
+  IMAGEN_PRODUCTO_RESPALDO,
+  ImgFallbackDirective,
+  OrderTimelineComponent,
+  SolesPipe,
+} from '../../shared/ui';
+import { claseEstadoPedido, mensajeError } from '../../shared/utils';
 
+type Filtro = 'todos' | 'curso' | 'entregados' | 'cancelados';
+
+const EN_CURSO: OrderStatus[] = ['PENDIENTE', 'PAGADO', 'ENVIADO'];
+
+/**
+ * Mis pedidos (`GET /api/mis-pedidos`): lista con detalle desplegable, línea de tiempo,
+ * PIN de entrega, comprobante PDF, "Ya lo recibí" y "Volver a comprar".
+ * `?pedido=<id>` abre ese pedido (enlace desde el resultado del pago).
+ */
 @Component({
   selector: 'app-mis-pedidos',
-  standalone: true,
-  imports: [CommonModule, RouterLink],
+  imports: [RouterLink, EmptyStateComponent, ImgFallbackDirective, OrderTimelineComponent, SolesPipe, FechaLmllPipe],
   templateUrl: './mis-pedidos.html',
   styleUrl: './mis-pedidos.scss',
 })
-export class MisPedidosComponent implements OnInit, OnDestroy {
-  protected readonly authService = inject(AuthService);
-  protected readonly orderService = inject(OrderService);
-  protected readonly cartService = inject(CartService);
-  protected readonly router = inject(Router);
-  private readonly destroy$ = new Subject<void>();
+export class MisPedidosComponent {
+  protected readonly auth = inject(AuthService);
+  private readonly orders = inject(OrderService);
+  private readonly cart = inject(CartService);
+  private readonly toast = inject(ToastService);
+  private readonly route = inject(ActivatedRoute);
+  private readonly destroyRef = inject(DestroyRef);
 
-  // ==================== ESTADO ====================
+  protected readonly respaldo = IMAGEN_PRODUCTO_RESPALDO;
+  protected readonly claseEstado = claseEstadoPedido;
+  protected readonly etiquetaEstado = getOrderStatusLabel;
 
-  /** Lista de pedidos */
-  pedidos = signal<PedidoResumen[]>([]);
+  protected readonly pedidos = signal<Pedido[]>([]);
+  protected readonly cargando = signal(true);
+  protected readonly error = signal<string | null>(null);
+  protected readonly abiertos = signal<ReadonlySet<number>>(new Set());
+  protected readonly filtro = signal<Filtro>('todos');
+  protected readonly descargando = signal<number | null>(null);
+  protected readonly confirmando = signal<number | null>(null);
+  protected readonly enviandoConfirmacion = signal(false);
 
-  /** Paginación */
-  currentPage = signal(0);
-  pageSize = signal(10);
-  totalElements = signal(0);
-  totalPages = signal(0);
+  protected readonly filtros = computed(() => {
+    const lista = this.pedidos();
+    return [
+      { id: 'todos' as Filtro, texto: 'Todos', total: lista.length },
+      { id: 'curso' as Filtro, texto: 'En curso', total: lista.filter((p) => EN_CURSO.includes(p.estado)).length },
+      { id: 'entregados' as Filtro, texto: 'Entregados', total: lista.filter((p) => p.estado === 'ENTREGADO').length },
+      { id: 'cancelados' as Filtro, texto: 'Cancelados', total: lista.filter((p) => p.estado === 'CANCELADO').length },
+    ];
+  });
 
-  /** Estados */
-  loading = signal(false);
-  error = signal<string | null>(null);
-
-  /** Pedido seleccionado para modal detalle */
-  selectedPedido = signal<PedidoDetalle | null>(null);
-  showDetalleModal = signal(false);
-  loadingDetalle = signal(false);
-
-  // ==================== COMPUTED ====================
-
-  isLoggedIn = computed(() => this.authService.isLoggedIn());
-  user = this.authService.currentUser;
-
-  hasPedidos = computed(() => this.pedidos().length > 0);
-  hasMorePages = computed(() => this.currentPage() < this.totalPages() - 1);
-
-  // ==================== CICLO DE VIDA ====================
-
-  ngOnInit(): void {
-    this.cargarPedidos();
-  }
-
-  ngOnDestroy(): void {
-    this.destroy$.next();
-    this.destroy$.complete();
-  }
-
-  // ==================== CARGA DE DATOS ====================
-
-  cargarPedidos(append: boolean = false): void {
-    if (this.loading()) return;
-
-    this.loading.set(true);
-    this.error.set(null);
-
-    const page = append ? this.currentPage() + 1 : 0;
-
-    this.orderService.getMisPedidos(page, this.pageSize())
-      .pipe(
-        takeUntil(this.destroy$),
-        catchError((err) => {
-          console.error('Error cargando pedidos:', err);
-          this.error.set(this.getErrorMessage(err));
-          return of({ content: [], totalElements: 0, totalPages: 0, currentPage: 0, pageSize: this.pageSize() } as PedidosResponse);
-        })
-      )
-      .subscribe((response) => {
-        if (append) {
-          this.pedidos.update((current) => [...current, ...response.content]);
-        } else {
-          this.pedidos.set(response.content);
-        }
-        this.totalElements.set(response.totalElements);
-        this.totalPages.set(response.totalPages);
-        this.currentPage.set(response.currentPage);
-        this.loading.set(false);
-      });
-  }
-
-  cargarMas(): void {
-    if (this.hasMorePages() && !this.loading()) {
-      this.cargarPedidos(true);
+  protected readonly visibles = computed(() => {
+    const lista = this.pedidos();
+    switch (this.filtro()) {
+      case 'curso':
+        return lista.filter((p) => EN_CURSO.includes(p.estado));
+      case 'entregados':
+        return lista.filter((p) => p.estado === 'ENTREGADO');
+      case 'cancelados':
+        return lista.filter((p) => p.estado === 'CANCELADO');
+      default:
+        return lista;
     }
+  });
+
+  constructor() {
+    this.cargar();
   }
 
-  private getErrorMessage(err: any): string {
-    if (err?.status === 401) return 'Tu sesión ha expirado. Inicia sesión nuevamente.';
-    if (err?.status === 403) return 'No tienes permisos para ver esta información.';
-    if (err?.status === 0) return 'Error de conexión. Verifica tu internet.';
-    return 'Error al cargar tus pedidos. Inténtalo de nuevo.';
-  }
-
-  // ==================== ACCIONES ====================
-
-  /** Abre modal de detalle del pedido */
-  verDetalle(pedido: PedidoResumen): void {
-    this.loadingDetalle.set(true);
-    this.orderService.getPedidoDetalle(pedido.id)
-      .pipe(takeUntil(this.destroy$))
+  protected cargar(): void {
+    this.cargando.set(true);
+    this.error.set(null);
+    this.orders
+      .misPedidos()
+      .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
-        next: (detalle) => {
-          this.selectedPedido.set(detalle);
-          this.showDetalleModal.set(true);
-          this.loadingDetalle.set(false);
+        next: (lista) => {
+          this.pedidos.set(lista ?? []);
+          this.cargando.set(false);
+          this.abrirDesdeUrl();
         },
         error: (err) => {
-          console.error('Error cargando detalle:', err);
-          this.loadingDetalle.set(false);
-          // Fallback: usar datos del resumen
-          this.selectedPedido.set({
-            ...pedido,
-            items: [],
-            direccionEnvio: '',
-            telefonoContacto: '',
-            historialEstados: [],
-          } as PedidoDetalle);
-          this.showDetalleModal.set(true);
+          this.cargando.set(false);
+          // Un 401 lo resuelve el interceptor (lleva al login).
+          if (err?.status !== 401) this.error.set(mensajeError(err, 'No pudimos cargar tus pedidos. Inténtalo de nuevo.'));
         },
       });
   }
 
-  cerrarDetalle(): void {
-    this.showDetalleModal.set(false);
-    this.selectedPedido.set(null);
+  /** Abre el pedido de `?pedido=<id>` y lo lleva a la vista. */
+  private abrirDesdeUrl(): void {
+    const id = Number(this.route.snapshot.queryParamMap.get('pedido'));
+    if (!id || !this.pedidos().some((p) => p.id === id)) return;
+    this.abiertos.set(new Set([id]));
+    setTimeout(() => document.getElementById(`pedido-${id}`)?.scrollIntoView({ block: 'start' }), 50);
   }
 
-  /** Navega al comprobante */
-  verComprobante(ventaId: number): void {
-    window.open(`/comprobante/${ventaId}`, '_blank');
+  protected estaAbierto(id: number): boolean {
+    return this.abiertos().has(id);
   }
 
-  /** Descarga comprobante PDF */
-  descargarComprobante(ventaId: number): void {
-    this.orderService.descargarComprobantePdf(ventaId).subscribe({
-      next: (blob) => {
-        const url = window.URL.createObjectURL(blob);
-        const a = document.createElement('a');
-        a.href = url;
-        a.download = `comprobante-${ventaId}.pdf`;
-        a.click();
-        window.URL.revokeObjectURL(url);
-      },
-      error: () => this.verComprobante(ventaId),
+  protected alternar(id: number): void {
+    this.abiertos.update((actual) => {
+      const nuevo = new Set(actual);
+      if (nuevo.has(id)) nuevo.delete(id);
+      else nuevo.add(id);
+      return nuevo;
     });
   }
 
-  /** Reordena productos de un pedido (agrega al carrito) - versión para PedidoDetalle */
-  reordenar(pedido: PedidoDetalle): void {
-    if (pedido.items?.length) {
-      this.cartService.agregarDesdePedido(pedido.items);
-    }
+  /** Miniaturas (máx. 4) y cuántas prendas quedan fuera. */
+  protected miniaturas(p: Pedido): { imagenes: (string | null)[]; extra: number } {
+    const imagenes = p.items.slice(0, 4).map((i) => i.imagen);
+    return { imagenes, extra: Math.max(0, p.items.length - 4) };
   }
 
-  /** Reordena productos de un pedido (agrega al carrito) - versión para PedidoResumen (fetch detail first) */
-  reordenarPedido(pedido: PedidoResumen): void {
-    this.loadingDetalle.set(true);
-    this.orderService.getPedidoDetalle(pedido.id)
-      .pipe(takeUntil(this.destroy$))
-      .subscribe({
-        next: (detalle) => {
-          this.reordenar(detalle);
-          this.loadingDetalle.set(false);
-        },
-        error: (err) => {
-          console.error('Error cargando detalle para reordenar:', err);
-          this.loadingDetalle.set(false);
-        },
-      });
+  protected importeProductos(p: Pedido): number {
+    return Math.round(p.items.reduce((acc, i) => acc + Number(i.subtotal ?? 0), 0) * 100) / 100;
   }
 
-  /** Cancela un pedido (solo si está PENDIENTE) */
-  cancelarPedido(pedido: PedidoResumen): void {
-    if (!confirm('¿Estás seguro de cancelar este pedido?')) return;
-    // TODO: Implementar endpoint de cancelación
-    console.log('Cancelar pedido:', pedido.id);
+  /** Envío menos descuentos (total − productos). */
+  protected ajuste(p: Pedido): number {
+    return Math.round((Number(p.total) - this.importeProductos(p)) * 100) / 100;
   }
 
-  /** Rastrea envío */
-  rastrearEnvio(pedido: PedidoResumen): void {
-    this.router.navigate(['/seguimiento', pedido.id]);
+  protected muestraPin(p: Pedido): boolean {
+    return !!p.codigoEntrega && (p.estado === 'PAGADO' || p.estado === 'ENVIADO');
   }
 
-  // ==================== HELPERS TEMPLATE ====================
-
-  getEstadoBadgeClass(estado: OrderStatus): string {
-    return this.orderService.getEstadoBadgeClass(estado);
+  protected descargarPdf(p: Pedido): void {
+    const ventaId = p.comprobante?.ventaId;
+    if (!ventaId || this.descargando()) return;
+    this.descargando.set(p.id);
+    this.orders.descargarComprobantePdf(ventaId).subscribe({
+      next: ({ blob, nombre }) => {
+        this.descargando.set(null);
+        this.orders.guardarPdf(blob, nombre);
+        this.toast.exito(`Descargaste el comprobante ${p.comprobante?.serieCorrelativo ?? ''}`.trim());
+      },
+      error: (err) => {
+        this.descargando.set(null);
+        this.toast.error(mensajeError(err, 'No pudimos descargar el comprobante. Inténtalo de nuevo.'));
+      },
+    });
   }
 
-  getEstadoLabel(estado: OrderStatus): string {
-    return this.orderService.getEstadoLabel(estado);
+  protected confirmarRecepcion(p: Pedido): void {
+    if (this.enviandoConfirmacion()) return;
+    this.enviandoConfirmacion.set(true);
+    this.orders.confirmarRecepcion(p.id).subscribe({
+      next: (actualizado) => {
+        this.enviandoConfirmacion.set(false);
+        this.confirmando.set(null);
+        this.pedidos.update((lista) => lista.map((x) => (x.id === actualizado.id ? actualizado : x)));
+        this.toast.exito('¡Gracias! Registramos que recibiste tu pedido.');
+      },
+      error: (err) => {
+        this.enviandoConfirmacion.set(false);
+        this.toast.error(mensajeError(err, 'No pudimos confirmar la recepción. Inténtalo de nuevo.'));
+      },
+    });
   }
 
-  getMetodoPagoLabel(metodo: string): string {
-    return this.orderService.getMetodoPagoLabel(metodo as any);
+  protected volverAComprar(p: Pedido): void {
+    this.cart.agregarDesdePedido(p.items);
   }
 
-  formatearFecha(fechaISO: string): string {
-    return this.orderService.formatearFecha(fechaISO);
-  }
-
-  formatearFechaCorta(fechaISO: string): string {
-    return this.orderService.formatearFechaCorta(fechaISO);
-  }
-
-  formatearMonto(monto: number): string {
-    return `S/ ${monto.toFixed(2)}`;
-  }
-
-  getPrimeraImagen(pedido: PedidoResumen): string {
-    return pedido.primeraImagen || 'assets/images/placeholder-product.svg';
-  }
-
-  puedeCancelar(pedido: PedidoResumen): boolean {
-    return this.orderService.puedeCancelar(pedido);
-  }
-
-  estaPagado(pedido: PedidoResumen): boolean {
-    return this.orderService.estaPagado(pedido);
-  }
-
-  trackByPedidoId(index: number, pedido: PedidoResumen): number {
-    return pedido.id;
+  protected puedeRecomprar(p: Pedido): boolean {
+    return p.items.some((i) => i.varianteId != null);
   }
 }

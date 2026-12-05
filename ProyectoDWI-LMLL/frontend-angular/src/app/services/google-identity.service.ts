@@ -3,7 +3,7 @@ import { isPlatformBrowser } from '@angular/common';
 import { Observable, catchError, map, of } from 'rxjs';
 import { AuthService } from './auth.service';
 import { GoogleAuthConfig } from '../models/auth.model';
-import { environment } from '../../environments/environment';
+
 
 interface GoogleAccountsId {
   initialize(config: {
@@ -47,22 +47,18 @@ export class GoogleIdentityService {
   private ngZone = inject(NgZone);
   private platformId = inject(PLATFORM_ID);
 
+  /**
+   * Configuración de `GET /api/auth/google/config`. Si el backend no tiene
+   * GOOGLE_CLIENT_ID (o no responde) el acceso con Google queda deshabilitado:
+   * el backend respondería 503 a cualquier intento.
+   */
   obtenerConfig(): Observable<GoogleAuthConfig> {
     return this.authService.obtenerConfigGoogle().pipe(
       map((cfg) => {
-        const clientId = (cfg.clientId || environment.googleClientId || '').trim();
-        return {
-          enabled: Boolean(clientId),
-          clientId
-        };
+        const clientId = (cfg?.clientId || '').trim();
+        return { enabled: Boolean(cfg?.enabled && clientId), clientId };
       }),
-      catchError(() => {
-        const fallback = (environment.googleClientId || '').trim();
-        return of({
-          enabled: Boolean(fallback),
-          clientId: fallback
-        });
-      })
+      catchError(() => of({ enabled: false, clientId: '' })),
     );
   }
 
@@ -97,7 +93,7 @@ export class GoogleIdentityService {
     });
 
     container.innerHTML = '';
-    const width = Math.max(220, Math.min(container.clientWidth || 320, 340));
+    const width = Math.max(220, Math.min(container.clientWidth || 320, 400));
     gsi.renderButton(container, {
       type: 'standard',
       theme: 'outline',
@@ -124,12 +120,18 @@ export class GoogleIdentityService {
       return Promise.resolve(window.google.accounts.id);
     }
 
+    let fallo = false;
     const existingScript = document.querySelector('script[src*="accounts.google.com/gsi/client"]');
     if (!existingScript) {
       const script = document.createElement('script');
       script.src = 'https://accounts.google.com/gsi/client';
       script.async = true;
       script.defer = true;
+      // Sin internet o bloqueado: se deja de esperar y la página sigue con el correo.
+      script.onerror = () => {
+        fallo = true;
+        script.remove();
+      };
       document.head.appendChild(script);
     }
 
@@ -141,7 +143,7 @@ export class GoogleIdentityService {
           resolve(window.google.accounts.id);
           return;
         }
-        if (Date.now() - started > 8000) {
+        if (fallo || Date.now() - started > 8000) {
           window.clearInterval(timer);
           resolve(null);
         }

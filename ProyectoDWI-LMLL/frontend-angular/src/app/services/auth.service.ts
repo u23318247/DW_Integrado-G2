@@ -1,37 +1,53 @@
-import { Injectable, PLATFORM_ID, computed, inject, signal } from '@angular/core';
+import { DestroyRef, Injectable, PLATFORM_ID, computed, inject, signal } from '@angular/core';
 import { isPlatformBrowser } from '@angular/common';
 import { HttpClient } from '@angular/common/http';
 import { Observable, tap } from 'rxjs';
-import { AuthResponse, GoogleAuthConfig, LoginRequest, RegistroRequest, UsuarioInfo } from '../models/auth.model';
+import {
+  AuthResponse,
+  GoogleAuthConfig,
+  LoginRequest,
+  PerfilUsuario,
+  ROLES_PANEL,
+  RegistroRequest,
+  UsuarioInfo,
+} from '../models/auth.model';
 
-@Injectable({
-  providedIn: 'root'
-})
+/**
+ * Sesión JWT de la tienda (docs/API.md → Autenticación).
+ * Guarda el token y el usuario en localStorage, expone el usuario como signal y
+ * cierra la sesión sola cuando el token vence (`expiraEnMs`).
+ */
+@Injectable({ providedIn: 'root' })
 export class AuthService {
-  private http = inject(HttpClient);
-  private platformId = inject(PLATFORM_ID);
+  private readonly http = inject(HttpClient);
+  private readonly esNavegador = isPlatformBrowser(inject(PLATFORM_ID));
   private readonly TOKEN_KEY = 'jwt_token';
   private readonly USER_KEY = 'auth_user';
+  private temporizadorExpiracion?: ReturnType<typeof setTimeout>;
 
-  currentUser = signal<UsuarioInfo | null>(this.cargarUsuarioDeStorage());
+  readonly currentUser = signal<UsuarioInfo | null>(this.cargarUsuarioDeStorage());
+  /** true cuando la última sesión terminó porque venció el token (para avisar en el login). */
+  readonly sesionExpirada = signal(false);
 
-  isLoggedIn = computed(() => !!this.currentUser());
-  isAdmin = computed(() => this.currentUser()?.roles.includes('ROLE_ADMIN') ?? false);
-  isVendedor = computed(() => this.currentUser()?.roles.includes('ROLE_VENDEDOR') ?? false);
-  isAlmacenero = computed(() => this.currentUser()?.roles.includes('ROLE_ALMACENERO') ?? false);
-  isRepartidor = computed(() => this.currentUser()?.roles.includes('ROLE_REPARTIDOR') ?? false);
-  hasPanelAccess = computed(() => this.isAdmin() || this.isVendedor() || this.isAlmacenero() || this.isRepartidor());
+  readonly isLoggedIn = computed(() => !!this.currentUser());
+  readonly isAdmin = computed(() => this.tieneRol('ROLE_ADMIN'));
+  readonly isVendedor = computed(() => this.tieneRol('ROLE_VENDEDOR'));
+  readonly isAlmacenero = computed(() => this.tieneRol('ROLE_ALMACENERO'));
+  readonly isRepartidor = computed(() => this.tieneRol('ROLE_REPARTIDOR'));
+  readonly hasPanelAccess = computed(() => ROLES_PANEL.some((r) => this.tieneRol(r)));
+  readonly primerNombre = computed(() => (this.currentUser()?.nombre ?? '').trim().split(/\s+/)[0] ?? '');
+
+  constructor() {
+    this.programarExpiracion(this.currentUser()?.expiraEn);
+    inject(DestroyRef).onDestroy(() => clearTimeout(this.temporizadorExpiracion));
+  }
 
   login(credenciales: LoginRequest): Observable<AuthResponse> {
-    return this.http.post<AuthResponse>('/api/auth/login', credenciales).pipe(
-      tap(res => this.guardarSesion(res))
-    );
+    return this.http.post<AuthResponse>('/api/auth/login', credenciales).pipe(tap((res) => this.guardarSesion(res)));
   }
 
   registro(datos: RegistroRequest): Observable<AuthResponse> {
-    return this.http.post<AuthResponse>('/api/auth/registro', datos).pipe(
-      tap(res => this.guardarSesion(res))
-    );
+    return this.http.post<AuthResponse>('/api/auth/registro', datos).pipe(tap((res) => this.guardarSesion(res)));
   }
 
   obtenerConfigGoogle(): Observable<GoogleAuthConfig> {
@@ -39,30 +55,98 @@ export class AuthService {
   }
 
   loginConGoogle(credential: string): Observable<AuthResponse> {
-    return this.http.post<AuthResponse>('/api/auth/google', { credential }).pipe(
-      tap(res => this.guardarSesion(res))
-    );
+    return this.http.post<AuthResponse>('/api/auth/google', { credential }).pipe(tap((res) => this.guardarSesion(res)));
   }
 
-  obtenerPerfil(): Observable<any> {
-    return this.http.get<any>('/api/auth/me');
+  /** Perfil completo (DNI, celular, dirección) para prellenar el checkout. */
+  obtenerPerfil(): Observable<PerfilUsuario> {
+    return this.http.get<PerfilUsuario>('/api/auth/me');
   }
 
+  /** Cierra la sesión: borra el token y avisa al backend (la API es stateless). */
   logout(): void {
-    if (isPlatformBrowser(this.platformId)) {
-      try {
-        localStorage.removeItem(this.TOKEN_KEY);
-        localStorage.removeItem(this.USER_KEY);
-      } catch (e) {
-        console.warn(e);
-      }
-      this.http.post('/api/auth/logout', {}).subscribe({ error: () => {} });
+    const habiaToken = !!this.leerToken();
+    this.cerrarSesionLocal();
+    if (this.esNavegador && habiaToken) {
+      this.http.post('/api/auth/logout', {}).subscribe({ error: () => undefined });
     }
-    this.currentUser.set(null);
   }
 
+  /** Borra la sesión del navegador sin llamar a la API (token vencido o rechazado). */
+  cerrarSesionLocal(vencida = false): void {
+    clearTimeout(this.temporizadorExpiracion);
+    this.borrar(this.TOKEN_KEY);
+    this.borrar(this.USER_KEY);
+    this.currentUser.set(null);
+    this.sesionExpirada.set(vencida);
+  }
+
+  /** Token vigente o null (si ya venció se cierra la sesión local). */
   getToken(): string | null {
-    if (!isPlatformBrowser(this.platformId)) return null;
+    const token = this.leerToken();
+    if (!token) return null;
+    const expira = this.currentUser()?.expiraEn;
+    if (expira && Date.now() >= expira) {
+      this.cerrarSesionLocal(true);
+      return null;
+    }
+    return token;
+  }
+
+  tieneRol(rol: string): boolean {
+    return this.currentUser()?.roles?.includes(rol) ?? false;
+  }
+
+  private guardarSesion(res: AuthResponse): void {
+    const roles = res.roles?.length ? res.roles : res.rol ? [res.rol] : [];
+    const usuario: UsuarioInfo = {
+      id: res.id,
+      nombre: res.nombre?.trim() || res.email || res.username,
+      email: res.email || res.username,
+      rol: res.rol,
+      roles,
+      avatar: res.avatar ?? null,
+      expiraEn: res.expiraEnMs > 0 ? Date.now() + res.expiraEnMs : undefined,
+    };
+    this.escribir(this.TOKEN_KEY, res.token);
+    this.escribir(this.USER_KEY, JSON.stringify(usuario));
+    this.sesionExpirada.set(false);
+    this.currentUser.set(usuario);
+    this.programarExpiracion(usuario.expiraEn);
+  }
+
+  /** Cierra la sesión local justo cuando vence el token. */
+  private programarExpiracion(expiraEn?: number): void {
+    clearTimeout(this.temporizadorExpiracion);
+    if (!this.esNavegador || !expiraEn) return;
+    const restante = expiraEn - Date.now();
+    // setTimeout admite como máximo ~24 días.
+    if (restante > 0 && restante < 2_000_000_000) {
+      this.temporizadorExpiracion = setTimeout(() => this.cerrarSesionLocal(true), restante);
+    }
+  }
+
+  private cargarUsuarioDeStorage(): UsuarioInfo | null {
+    try {
+      const token = this.leerToken();
+      const data = this.esNavegador ? localStorage.getItem(this.USER_KEY) : null;
+      if (!token || !data) return null;
+      const usuario = JSON.parse(data) as UsuarioInfo;
+      if (!usuario || !Array.isArray(usuario.roles)) return null;
+      if (usuario.expiraEn && Date.now() >= usuario.expiraEn) {
+        // Sesión vencida mientras la pestaña estaba cerrada.
+        this.borrar(this.TOKEN_KEY);
+        this.borrar(this.USER_KEY);
+        return null;
+      }
+      return usuario;
+    } catch {
+      return null;
+    }
+  }
+
+  private leerToken(): string | null {
+    if (!this.esNavegador) return null;
     try {
       return localStorage.getItem(this.TOKEN_KEY);
     } catch {
@@ -70,35 +154,21 @@ export class AuthService {
     }
   }
 
-  private guardarSesion(res: AuthResponse): void {
-    const user: UsuarioInfo = {
-      nombre: res.username,
-      email: res.email,
-      roles: res.roles || [],
-      avatar: res.avatar
-    };
-
-    if (isPlatformBrowser(this.platformId)) {
-      try {
-        localStorage.setItem(this.TOKEN_KEY, res.token);
-        localStorage.setItem(this.USER_KEY, JSON.stringify(user));
-      } catch (e) {
-        console.warn('Error guardando sesión:', e);
-      }
+  private escribir(clave: string, valor: string): void {
+    if (!this.esNavegador) return;
+    try {
+      localStorage.setItem(clave, valor);
+    } catch {
+      // Almacenamiento bloqueado: la sesión vive solo en memoria.
     }
-    this.currentUser.set(user);
   }
 
-  private cargarUsuarioDeStorage(): UsuarioInfo | null {
-    if (!isPlatformBrowser(this.platformId)) return null;
+  private borrar(clave: string): void {
+    if (!this.esNavegador) return;
     try {
-      const data = localStorage.getItem(this.USER_KEY);
-      if (data) {
-        return JSON.parse(data);
-      }
+      localStorage.removeItem(clave);
     } catch {
-      return null;
+      // Sin acceso a localStorage.
     }
-    return null;
   }
 }

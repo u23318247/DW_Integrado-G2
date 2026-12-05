@@ -1,190 +1,58 @@
-@if (producto) {
-  <div class="modal-backdrop-custom" (click)="onCerrar()"></div>
+@let p = producto();
+<div class="lm-modal" role="dialog" aria-modal="true" aria-labelledby="vista-rapida-titulo">
+  <div class="lm-modal__backdrop" (click)="cerrar.emit()" aria-hidden="true"></div>
 
-  <div class="modal-dialog-custom" role="dialog" aria-modal="true">
-    <div class="modal-card">
-      <button type="button" class="btn-close-modal" (click)="onCerrar()" aria-label="Cerrar ventana">
-        <i class="bi bi-x-lg"></i>
-      </button>
+  <div class="lm-modal__dialog lm-quick" [appFocusTrap]="true">
+    <button type="button" class="lm-icon-btn lm-modal__close" (click)="cerrar.emit()" aria-label="Cerrar vista rápida">
+      <i class="bi bi-x-lg" aria-hidden="true"></i>
+    </button>
 
-      <div class="row g-0">
-        <!-- COLUMNA IZQUIERDA: SHOWCASE INTERACTIVO 360 / GALERIA DINAMICA -->
-        <div class="col-md-6 modal-img-col">
-          <div class="modal-img-container">
-            <!-- Imagen Principal Interactiva con Animación de Transición -->
-            <div class="img-wrapper" [class.rotating]="estaGirando">
-              <img [src]="galeriaImagenes[indiceImagenActiva]" [alt]="producto.nombre" class="main-preview-img" />
-            </div>
+    <div class="lm-quick__media">
+      <img [src]="p.imagenUrl || respaldo" [alt]="p.nombre" width="600" height="800" appImgFallback />
+    </div>
 
-            <!-- Controles Flotantes de Navegación 360° -->
-            <button type="button" class="nav-arrow nav-arrow-left" (click)="anteriorImagen()" title="Vista anterior">
-              <i class="bi bi-chevron-left"></i>
-            </button>
-            <button type="button" class="nav-arrow nav-arrow-right" (click)="siguienteImagen()" title="Siguiente vista">
-              <i class="bi bi-chevron-right"></i>
-            </button>
+    <div class="lm-quick__info">
+      <span class="lm-eyebrow">{{ p.categoriaNombre }} · {{ p.genero }}</span>
+      <h2 id="vista-rapida-titulo" class="lm-quick__title">{{ p.nombre }}</h2>
+      <app-price [monto]="precio()" tamano="lg" />
+      @if (descripcion()) {
+        <p class="lm-quick__desc">{{ descripcion() }}</p>
+      }
 
-            <!-- Botón de Giro Automático 360° -->
-            <button type="button" class="btn-spin-360" [class.active]="estaGirando" (click)="alternarGiro360()" title="Rotación 360°">
-              <i class="bi" [class.bi-arrow-repeat]="!estaGirando" [class.bi-stop-fill]="estaGirando"></i>
-              <span>{{ estaGirando ? 'Detener Giro' : 'Modo 360°' }}</span>
-            </button>
+      @if (disponible()) {
+        <app-variant-picker [producto]="p" [(color)]="color" [(talla)]="talla" />
 
-            <span class="badge-brand-tag">{{ producto.genero || 'Unisex' }}</span>
-          </div>
-
-          <!-- Tiras de Miniaturas (Thumbnails) Interactivos -->
-          <div class="thumbnails-bar">
-            @for (img of galeriaImagenes; track $index) {
-              <button type="button" 
-                      class="thumb-btn" 
-                      [class.active]="indiceImagenActiva === $index"
-                      (click)="cambiarImagen($index)">
-                <img [src]="img" [alt]="'Ángulo ' + ($index + 1)" />
-                <span class="thumb-label">{{ $index === 0 ? 'Frente' : $index === 1 ? 'Espalda' : $index === 2 ? 'Textura' : 'Look' }}</span>
-              </button>
+        <div class="lm-quick__stock" aria-live="polite">
+          @if (variante(); as v) {
+            @if (v.stock <= 5) {
+              <span class="lm-badge lm-badge--warning">¡Últimas {{ v.stock }} unidades!</span>
+            } @else {
+              <span class="lm-muted"><i class="bi bi-check2" aria-hidden="true"></i> En stock · {{ v.marca }}</span>
             }
-          </div>
+          }
         </div>
 
-        <!-- COLUMNA DERECHA: INFORMACION EDITORIAL Y COMPRA -->
-        <div class="col-md-6 p-4 d-flex flex-column justify-content-between modal-info-col">
-          <div>
-            <div class="d-flex align-items-center justify-content-between mb-2">
-              <span class="badge bg-gold-subtle text-gold">LMLL HAUTE COUTURE • PERÚ</span>
-              <small class="text-muted">SKU: PROD-{{ producto.id }}</small>
-            </div>
-
-            <h3 class="modal-title h4 text-white brand-font mb-1">{{ producto.nombre }}</h3>
-            <p class="text-muted small mb-3">Confeccionado en exclusivo algodón Tangüis con acabado prelavado antipilling.</p>
-
-            <div class="d-flex align-items-baseline gap-3 mb-3 p-3 rounded" style="background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.06);">
-              <span class="price-val fs-3 fw-bold text-gold">S/ {{ obtenerPrecioTotalConBundle() | number:'1.2-2' }}</span>
-              @if (lookBundle?.agregado) {
-                <span class="badge bg-success small"><i class="bi bi-tag-fill me-1"></i>Combo Look Activado (-15%)</span>
-              } @else {
-                <small class="text-success"><i class="bi bi-shield-fill-check me-1"></i>Stock Verificado: {{ obtenerStock() }} und.</small>
-              }
-            </div>
-
-            <!-- Selector de Color -->
-            <div class="mb-3">
-              <label class="form-label text-muted small text-uppercase mb-2 d-flex align-items-center justify-content-between">
-                <span>Color: <strong class="text-white ms-1">{{ colorSeleccionado }}</strong></span>
-                <small class="text-gold"><i class="bi bi-circle-fill me-1" style="font-size:0.6rem;"></i>Tinte Reactivo Eco</small>
-              </label>
-              <div class="d-flex flex-wrap gap-2 align-items-center">
-                @for (c of obtenerColores(); track c) {
-                  <button
-                    type="button"
-                    class="modal-color-swatch"
-                    [class.active]="colorSeleccionado === c"
-                    [style.background-color]="obtenerHexColor(c)"
-                    [title]="c"
-                    (click)="seleccionarColor(c)">
-                    <span class="visually-hidden">{{ c }}</span>
-                  </button>
-                }
-              </div>
-            </div>
-
-            <!-- Selector de Tallas con Asesor IA -->
-            <div class="mb-3">
-              <div class="d-flex justify-content-between align-items-center mb-2">
-                <label class="form-label text-muted small text-uppercase mb-0">Selecciona tu talla:</label>
-                <a routerLink="/pago" class="text-gold small text-decoration-none d-flex align-items-center gap-1">
-                  <i class="bi bi-magic"></i> ¿Cuál es mi talla con IA?
-                </a>
-              </div>
-
-              <div class="d-flex flex-wrap gap-2">
-                @if (producto.tallas && producto.tallas.length > 0) {
-                  @for (t of producto.tallas; track t) {
-                    <button
-                      type="button"
-                      class="size-chip-lg"
-                      [class.active]="tallaSeleccionada === t"
-                      (click)="seleccionarTalla(t)">
-                      {{ t }}
-                    </button>
-                  }
-                } @else {
-                  @for (t of ['S', 'M', 'L', 'XL']; track t) {
-                    <button
-                      type="button"
-                      class="size-chip-lg"
-                      [class.active]="tallaSeleccionada === t"
-                      (click)="seleccionarTalla(t)">
-                      {{ t }}
-                    </button>
-                  }
-                }
-              </div>
-            </div>
-
-            <!-- MÓDULO INTELIGENTE "COMPLETA TU LOOK" (CROSS-SELLING) -->
-            @if (lookBundle) {
-              <div class="bundle-box p-3 rounded mb-3" [class.bundle-active]="lookBundle.agregado">
-                <div class="d-flex justify-content-between align-items-center mb-2">
-                  <span class="small fw-bold text-white text-uppercase letter-spacing-1">
-                    <i class="bi bi-sparkles text-gold me-1"></i> Completa tu Look
-                  </span>
-                  <span class="badge bg-danger" style="font-size: 0.65rem;">Ahorra S/ {{ (lookBundle.precioNormal - lookBundle.precioBundle) | number:'1.0-0' }}</span>
-                </div>
-                <div class="d-flex align-items-center gap-3">
-                  <img [src]="lookBundle.imagen" [alt]="lookBundle.nombre" class="bundle-thumb rounded" />
-                  <div class="flex-grow-1 min-w-0">
-                    <h5 class="small text-white mb-0 text-truncate">{{ lookBundle.nombre }}</h5>
-                    <div class="d-flex align-items-baseline gap-2 mt-1">
-                      <span class="text-gold fw-bold small">+ S/ {{ lookBundle.precioBundle | number:'1.2-2' }}</span>
-                      <small class="text-decoration-line-through text-muted" style="font-size: 0.72rem;">S/ {{ lookBundle.precioNormal | number:'1.2-2' }}</small>
-                    </div>
-                  </div>
-                  <button 
-                    type="button" 
-                    class="btn btn-sm" 
-                    [class.btn-outline-gold]="!lookBundle.agregado" 
-                    [class.btn-gold-filled]="lookBundle.agregado"
-                    (click)="toggleBundle()">
-                    <i class="bi" [class.bi-plus]="!lookBundle.agregado" [class.bi-check-lg]="lookBundle.agregado"></i>
-                    <span>{{ lookBundle.agregado ? 'Agregado' : 'Combinar' }}</span>
-                  </button>
-                </div>
-              </div>
-            }
-
-            <!-- Beneficios de Marca Mundial -->
-            <div class="luxury-perks p-3 rounded mb-3">
-              <div class="row g-2 text-center text-muted" style="font-size: 0.75rem;">
-                <div class="col-4 border-end border-secondary">
-                  <i class="bi bi-truck text-gold fs-5 d-block mb-1"></i>
-                  <span>Envío Gratis Lima</span>
-                </div>
-                <div class="col-4 border-end border-secondary">
-                  <i class="bi bi-arrow-left-right text-gold fs-5 d-block mb-1"></i>
-                  <span>Cambio en 30 días</span>
-                </div>
-                <div class="col-4">
-                  <i class="bi bi-patch-check text-gold fs-5 d-block mb-1"></i>
-                  <span>Algodón Peruano</span>
-                </div>
-              </div>
-            </div>
-          </div>
-
-          <!-- Botón Agregar a la Bolsa -->
-          <div class="pt-2">
-            <button
-              type="button"
-              class="btn btn-brand w-100 py-3 fw-bold d-flex justify-content-center align-items-center gap-2"
-              [disabled]="obtenerStock() === 0"
-              (click)="onAgregar()">
-              <i class="bi bi-bag-plus-fill fs-5"></i>
-              <span>{{ obtenerStock() > 0 ? (lookBundle?.agregado ? 'Añadir Look Completo a la Bolsa' : 'Añadir a la Bolsa de Compras') : 'Prenda Agotada' }}</span>
-            </button>
-          </div>
+        <div class="lm-quick__buy">
+          <app-quantity-stepper [(valor)]="cantidad" [max]="stock() || 1" />
+          <button type="button" class="lm-btn lm-btn--primary lm-quick__add" [disabled]="!variante() || stock() === 0"
+                  (click)="agregar()">
+            <i class="bi bi-bag-plus" aria-hidden="true"></i> Agregar a la bolsa
+          </button>
+          <button type="button" class="lm-icon-btn" [class.is-active]="esFavorito()" [attr.aria-pressed]="esFavorito()"
+                  [attr.aria-label]="esFavorito() ? 'Quitar de favoritos' : 'Guardar en favoritos'" (click)="alternarFavorito()">
+            <i class="bi" [class.bi-heart-fill]="esFavorito()" [class.bi-heart]="!esFavorito()" aria-hidden="true"></i>
+          </button>
         </div>
-      </div>
+      } @else {
+        <div class="lm-alert lm-alert--warning" role="status">
+          <i class="bi bi-exclamation-circle" aria-hidden="true"></i>
+          Este producto está agotado por ahora.
+        </div>
+      }
+
+      <a class="lm-link lm-link--caps lm-quick__more" [routerLink]="['/producto', p.id]" (click)="cerrar.emit()">
+        Ver detalle completo
+      </a>
     </div>
   </div>
-}
+</div>

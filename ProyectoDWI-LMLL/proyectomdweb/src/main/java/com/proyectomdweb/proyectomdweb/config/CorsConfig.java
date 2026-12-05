@@ -6,44 +6,33 @@ import org.springframework.context.annotation.Configuration;
 import org.springframework.web.cors.CorsConfiguration;
 import org.springframework.web.cors.CorsConfigurationSource;
 import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
-import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
 
 import java.util.List;
 
 @Configuration
-public class CorsConfig implements WebMvcConfigurer {
+public class CorsConfig {
 
     /**
-     * Orígenes permitidos leídos de app.cors.allowed-origins (distintos en dev y prod).
-     * Como se envían credenciales (cookie jwt_token), nunca se usa el comodín "*":
-     * solo los orígenes de esta lista reciben Access-Control-Allow-Origin.
-     * Spring Security aplica esta configuración con http.cors() y
-     * OriginValidationFilter la reutiliza para validar la cabecera Origin.
+     * CORS solo hace falta en desarrollo, cuando la SPA corre con "ng serve" (http://localhost:4200)
+     * y llama a la API en http://localhost:8080. En producción la SPA la sirve el mismo Spring Boot
+     * (mismo origen) y CORS no interviene.
+     *
+     * Orígenes leídos de app.cors.allowed-origins (distintos en dev y prod); nunca se usa "*".
+     * Se exponen Content-Disposition (nombre del PDF del comprobante) y Location (recurso creado).
      */
     @Bean
     public CorsConfigurationSource corsConfigurationSource(
             @Value("${app.cors.allowed-origins}") List<String> allowedOrigins) {
         CorsConfiguration config = new CorsConfiguration();
-        config.setAllowedOrigins(allowedOrigins.stream().map(String::trim).toList());
+        config.setAllowedOrigins(allowedOrigins.stream().map(String::trim).filter(o -> !o.isEmpty()).toList());
         config.setAllowedMethods(List.of("GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"));
         config.setAllowedHeaders(List.of("*"));
+        config.setExposedHeaders(List.of("Content-Disposition", "Location"));
         config.setAllowCredentials(true);
         config.setMaxAge(3600L);
 
         UrlBasedCorsConfigurationSource source = new UrlBasedCorsConfigurationSource();
-        source.registerCorsConfiguration("/**", config);
+        source.registerCorsConfiguration("/api/**", config);
         return source;
-    }
-
-    @Override
-    public void addResourceHandlers(org.springframework.web.servlet.config.annotation.ResourceHandlerRegistry registry) {
-        registry.addResourceHandler("/angular/**")
-                .addResourceLocations("classpath:/static/angular/");
-    }
-
-    @Override
-    public void addViewControllers(org.springframework.web.servlet.config.annotation.ViewControllerRegistry registry) {
-        registry.addViewController("/angular").setViewName("forward:/angular/index.html");
-        registry.addViewController("/angular/").setViewName("forward:/angular/index.html");
     }
 }

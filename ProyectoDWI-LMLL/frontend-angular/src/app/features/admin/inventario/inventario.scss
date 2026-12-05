@@ -1,0 +1,28 @@
+:host {
+  display: block;
+}
+
+.inv-umbral {
+  width: 130px;
+}
+
+.inv-check {
+  min-height: 40px;
+}
+
+.inv-producto {
+  color: inherit;
+  font-weight: 500;
+  text-decoration: none;
+
+  &:hover {
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+}
+
+.inv-form {
+  display: grid;
+  gap: var(--lm-space-3);
+  margin-top: var(--lm-space-4);
+}

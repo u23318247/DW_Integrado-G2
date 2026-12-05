@@ -4,6 +4,9 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.proyectomdweb.proyectomdweb.dtos.ProductoDTO;
 import com.proyectomdweb.proyectomdweb.dtos.ProductoRequest;
 import com.proyectomdweb.proyectomdweb.exception.RestExceptionHandler;
+import com.proyectomdweb.proyectomdweb.dtos.FiltroCatalogo;
+import com.proyectomdweb.proyectomdweb.service.CatalogoService;
+import com.proyectomdweb.proyectomdweb.service.InventarioService;
 import com.proyectomdweb.proyectomdweb.service.ProductoService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -36,6 +39,12 @@ class ApiProductoControllerTest {
     @Mock
     private ProductoService productoService;
 
+    @Mock
+    private CatalogoService catalogoService;
+
+    @Mock
+    private InventarioService inventarioService;
+
     @InjectMocks
     private ApiProductoController apiProductoController;
 
@@ -52,7 +61,7 @@ class ApiProductoControllerTest {
     @DisplayName("MockMvc GET /api/productos debe retornar 200 OK y lista JSON")
     void debeListarProductos() throws Exception {
         ProductoDTO dto = new ProductoDTO(1L, "Polera Urbana", "Unisex", "polera.png", new BigDecimal("120.00"), true, 1L, "Poleras");
-        when(productoService.listarTodos()).thenReturn(List.of(dto));
+        when(catalogoService.buscar(any(FiltroCatalogo.class))).thenReturn(List.of(dto));
 
         mockMvc.perform(get("/api/productos"))
                 .andExpect(status().isOk())
@@ -78,7 +87,11 @@ class ApiProductoControllerTest {
         when(productoService.buscarPorId(999L)).thenReturn(Optional.empty());
 
         mockMvc.perform(get("/api/productos/999"))
-                .andExpect(status().isNotFound());
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.status").value(404))
+                .andExpect(jsonPath("$.error").value("No encontrado"))
+                .andExpect(jsonPath("$.message").value("Producto no encontrado con ID: 999"))
+                .andExpect(jsonPath("$.timestamp").exists());
     }
 
     @Test

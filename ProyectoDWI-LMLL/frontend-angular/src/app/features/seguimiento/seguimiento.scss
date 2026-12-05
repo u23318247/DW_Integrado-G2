@@ -1,0 +1,75 @@
+@use 'styles/mixins' as mx;
+
+.lm-track {
+  padding-bottom: var(--lm-space-8);
+
+  .lm-field {
+    margin-bottom: 0;
+  }
+
+  &__input {
+    font-variant-numeric: tabular-nums;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+  }
+
+  &__result {
+    margin-top: var(--lm-space-4);
+  }
+
+  &__head {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: var(--lm-space-3);
+  }
+
+  &__code {
+    margin: 0;
+    font-family: var(--lm-font-body);
+    font-size: var(--lm-text-2xl);
+    font-weight: 600;
+    letter-spacing: 0.06em;
+    word-break: break-all;
+  }
+
+  &__status {
+    margin: var(--lm-space-3) 0 var(--lm-space-1);
+    font-weight: 600;
+  }
+
+  &__message {
+    margin: 0 0 var(--lm-space-5);
+    color: var(--lm-text-muted);
+  }
+
+  &__data {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--lm-space-3) var(--lm-space-6);
+    margin: var(--lm-space-5) 0 0;
+    padding-top: var(--lm-space-4);
+    border-top: 1px solid var(--lm-border);
+    font-size: var(--lm-text-sm);
+
+    dt {
+      color: var(--lm-text-muted);
+      @include mx.label-caps(var(--lm-text-2xs));
+    }
+
+    dd {
+      margin: var(--lm-space-1) 0 0;
+    }
+  }
+
+  &__help {
+    font-size: var(--lm-text-sm);
+
+    ol {
+      display: grid;
+      gap: var(--lm-space-2);
+      margin: 0 0 var(--lm-space-3);
+      padding-left: 1.2rem;
+    }
+  }
+}

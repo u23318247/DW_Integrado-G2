@@ -1,5 +1,6 @@
 package com.proyectomdweb.proyectomdweb.controller.api;
 
+import com.proyectomdweb.proyectomdweb.exception.ApiException;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
@@ -24,10 +25,10 @@ public class FitFinderController {
 
     @PostMapping("/recomendar")
     public ResponseEntity<?> recomendarTalla(@RequestBody FitRequest req) {
-        if (req.altura == null || req.peso == null || req.altura <= 0 || req.peso <= 0) {
-            return ResponseEntity.badRequest().body(Map.of(
-                    "error", "Estatura y peso válidos son requeridos."
-            ));
+        if (req.altura == null || req.peso == null || req.altura < 50 || req.altura > 250
+                || req.peso < 10 || req.peso > 300) {
+            throw ApiException.solicitudInvalida(
+                    "Ingresa una estatura entre 50 y 250 cm y un peso entre 10 y 300 kg.");
         }
 
         // Cálculo de Índice de Masa Corporal (IMC)

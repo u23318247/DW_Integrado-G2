@@ -17,11 +17,12 @@ public class Categoria {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
-    @Column(nullable = false, length = 20)
+    // Nombre único: el inicializador del catálogo busca las categorías por nombre
+    @Column(nullable = false, unique = true, length = 50)
     private String nombre;
 
     // Una categoría tiene MUCHOS productos
-    @OneToMany(mappedBy = "categoria", fetch = FetchType.LAZY) 
-    @ToString.Exclude 
+    @OneToMany(mappedBy = "categoria", fetch = FetchType.LAZY)
+    @ToString.Exclude
     private List<Producto> productos;
 }

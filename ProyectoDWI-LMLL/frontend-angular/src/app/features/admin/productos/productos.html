@@ -1,0 +1,175 @@
+<header class="adm-page-header">
+  <div>
+    <h1 class="adm-page-header__title">Productos</h1>
+    <p class="adm-page-header__meta">
+      {{ resultado().totalElementos }} {{ resultado().totalElementos === 1 ? 'producto' : 'productos' }}{{ hayFiltros() ? ' con estos filtros' : ' en el catálogo' }}
+    </p>
+  </div>
+  @if (puedeEditar) {
+    <div class="adm-page-header__actions">
+      <a routerLink="/admin/productos/nuevo" class="lm-btn lm-btn--primary lm-btn--sm">
+        <i class="bi bi-plus-lg" aria-hidden="true"></i> Nuevo producto
+      </a>
+    </div>
+  }
+</header>
+
+<section class="adm-panel" aria-label="Lista de productos">
+  <form class="adm-toolbar" role="search" (submit)="$event.preventDefault()">
+    <label class="adm-field adm-toolbar__grow">
+      <span>Buscar</span>
+      <span class="lm-input-icon">
+        <i class="bi bi-search" aria-hidden="true"></i>
+        <input class="lm-input" type="search" placeholder="Nombre o categoría" [value]="texto()"
+               (input)="buscar($any($event.target).value)" aria-label="Buscar por nombre o categoría" />
+      </span>
+    </label>
+    <label class="adm-field">
+      <span>Categoría</span>
+      <select class="lm-select" [value]="categoriaId() ?? ''" (change)="cambiarFiltro(categoriaId, +$any($event.target).value || null)">
+        <option value="">Todas</option>
+        @for (c of categorias(); track c.id) {
+          <option [value]="c.id" [selected]="c.id === categoriaId()">{{ c.nombre }}</option>
+        }
+      </select>
+    </label>
+    <label class="adm-field">
+      <span>Género</span>
+      <select class="lm-select" [value]="genero()" (change)="cambiarFiltro(genero, $any($event.target).value)">
+        <option value="">Todos</option>
+        <option value="Hombre">Hombre (+ unisex)</option>
+        <option value="Mujer">Mujer (+ unisex)</option>
+        <option value="Unisex">Unisex</option>
+      </select>
+    </label>
+    <label class="adm-field">
+      <span>Estado</span>
+      <select class="lm-select" [value]="estado()" (change)="cambiarFiltro(estado, $any($event.target).value)">
+        <option value="">Todos</option>
+        <option value="activos">Activos</option>
+        <option value="inactivos">Desactivados</option>
+      </select>
+    </label>
+    <label class="adm-field">
+      <span>Orden</span>
+      <select class="lm-select" [value]="orden()" (change)="cambiarFiltro(orden, $any($event.target).value)">
+        <option value="nuevos">Más recientes</option>
+        <option value="nombre_asc">Nombre (A–Z)</option>
+        <option value="precio_asc">Precio: menor a mayor</option>
+        <option value="precio_desc">Precio: mayor a menor</option>
+      </select>
+    </label>
+    @if (hayFiltros()) {
+      <button type="button" class="lm-btn lm-btn--ghost lm-btn--sm" (click)="limpiarFiltros()">
+        <i class="bi bi-x-lg" aria-hidden="true"></i> Limpiar
+      </button>
+    }
+  </form>
+
+  @if (error(); as mensaje) {
+    <div class="lm-alert lm-alert--danger m-3" role="alert">
+      <i class="bi bi-exclamation-circle" aria-hidden="true"></i>
+      <span class="flex-grow-1">{{ mensaje }}</span>
+      <button type="button" class="lm-btn lm-btn--link" (click)="cargar()">Reintentar</button>
+    </div>
+  } @else {
+    <div class="adm-table-wrap" [attr.aria-busy]="cargando()">
+      <table class="adm-table adm-table--cards">
+        <caption class="lm-visually-hidden">Productos del catálogo</caption>
+        <thead>
+          <tr>
+            <th scope="col">Producto</th>
+            <th scope="col">Categoría</th>
+            <th scope="col">Género</th>
+            <th scope="col" class="num">Precio</th>
+            <th scope="col" class="num">Variantes</th>
+            <th scope="col" class="num">Stock</th>
+            <th scope="col">En tienda</th>
+            <th scope="col" class="acciones"><span class="lm-visually-hidden">Acciones</span></th>
+          </tr>
+        </thead>
+        <tbody>
+          @if (cargando() && !resultado().contenido.length) {
+            @for (i of [1, 2, 3, 4]; track i) {
+              <tr><td colspan="8"><span class="lm-skeleton lm-skeleton--text" style="width: 70%"></span></td></tr>
+            }
+          }
+          @for (p of resultado().contenido; track p.id) {
+            <tr [style.opacity]="cargando() ? 0.6 : null">
+              <td class="adm-cell-main">
+                <span class="adm-prod">
+                  <img class="adm-thumb" [src]="p.imagenUrl" appImgFallback alt="" width="40" height="52" loading="lazy" />
+                  <span>
+                    {{ p.nombre }}
+                    <span class="adm-sub">ID {{ p.id }}</span>
+                  </span>
+                </span>
+              </td>
+              <td data-label="Categoría">{{ p.categoriaNombre }}</td>
+              <td data-label="Género">{{ p.genero }}</td>
+              <td data-label="Precio" class="num">{{ p.precioBase | currency: 'PEN' : 'S/ ' }}</td>
+              <td data-label="Variantes" class="num">{{ p.variantes?.length ?? 0 }}</td>
+              <td data-label="Stock" class="num">
+                @if (stockTotal(p) === 0) {
+                  <span class="lm-badge lm-badge--danger">Sin stock</span>
+                } @else {
+                  {{ stockTotal(p) }}
+                }
+              </td>
+              <td data-label="En tienda">
+                <label class="adm-switch">
+                  <input type="checkbox" role="switch" [checked]="p.disponibilidad"
+                         [disabled]="!puedeEditar || cambiando().has(p.id!)" (change)="alternarDisponibilidad(p)"
+                         [attr.aria-label]="(p.disponibilidad ? 'Desactivar ' : 'Activar ') + p.nombre" />
+                  <span>{{ p.disponibilidad ? 'Activo' : 'Oculto' }}</span>
+                </label>
+              </td>
+              <td class="acciones">
+                @if (puedeEditar) {
+                  <a class="lm-btn lm-btn--outline lm-btn--sm" [routerLink]="['/admin/productos', p.id]"
+                     [attr.aria-label]="'Editar ' + p.nombre">
+                    <i class="bi bi-pencil" aria-hidden="true"></i> Editar
+                  </a>
+                }
+                @if (puedeEliminar) {
+                  <button type="button" class="lm-icon-btn lm-icon-btn--sm ms-1" (click)="aEliminar.set(p)"
+                          [attr.aria-label]="'Eliminar ' + p.nombre">
+                    <i class="bi bi-trash3" aria-hidden="true"></i>
+                  </button>
+                }
+              </td>
+            </tr>
+          } @empty {
+            @if (!cargando()) {
+              <tr>
+                <td colspan="8" class="adm-table-empty">
+                  No hay productos{{ hayFiltros() ? ' con estos filtros' : '' }}.
+                  @if (hayFiltros()) {
+                    <button type="button" class="lm-btn lm-btn--link ms-1" (click)="limpiarFiltros()">Limpiar filtros</button>
+                  }
+                </td>
+              </tr>
+            }
+          }
+        </tbody>
+      </table>
+    </div>
+    @if (resultado().totalElementos) {
+      <footer class="adm-table-foot">
+        <span>Mostrando {{ rango() }}</span>
+        <app-pagination [pagina]="resultado().pagina + 1" [totalPaginas]="resultado().totalPaginas" (cambiar)="irAPagina($event - 1)" />
+      </footer>
+    }
+  }
+</section>
+
+@if (aEliminar(); as p) {
+  <app-confirmar-dialogo
+    titulo="¿Eliminar este producto?"
+    [mensaje]="'Se borrarán «' + p.nombre + '» y sus ' + (p.variantes?.length ?? 0) + ' variantes. Los pedidos ya hechos conservan sus datos. Si solo quieres ocultarlo, desactívalo.'"
+    textoConfirmar="Eliminar"
+    [procesando]="eliminando()"
+    (confirmar)="confirmarEliminar()"
+    (cancelar)="aEliminar.set(null)"
+  />
+}

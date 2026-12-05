@@ -1,7 +1,6 @@
 package com.proyectomdweb.proyectomdweb.service;
 
 import com.proyectomdweb.proyectomdweb.dtos.GraficaDataDTO;
-import com.proyectomdweb.proyectomdweb.model.EstadoPedido;
 import com.proyectomdweb.proyectomdweb.model.Venta;
 import com.proyectomdweb.proyectomdweb.repository.VentaRepository;
 import com.proyectomdweb.proyectomdweb.service.PresentacionDatosService;
@@ -30,7 +29,7 @@ public class PresentacionDatosServiceIm implements PresentacionDatosService {
         LocalDateTime inicio = ym.atDay(1).atStartOfDay();
         LocalDateTime fin = ym.atEndOfMonth().atTime(23, 59, 59);
 
-        List<Venta> ventas = ventaRepository.findByPedidoEstadoAndFechaEmisionBetween(EstadoPedido.PAGADO, inicio, fin);
+        List<Venta> ventas = ventasCobradas(inicio, fin);
 
         Map<Integer, BigDecimal> agrupado = ventas.stream()
                 .collect(Collectors.groupingBy(
@@ -45,13 +44,20 @@ public class PresentacionDatosServiceIm implements PresentacionDatosService {
         return result;
     }
 
+    /** Ventas PAGADO, ENVIADO o ENTREGADO del rango (un pedido despachado sigue siendo ingreso). */
+    private List<Venta> ventasCobradas(LocalDateTime inicio, LocalDateTime fin) {
+        return VentaPresentacionService.ESTADOS_COBRADOS.stream()
+                .flatMap(e -> ventaRepository.findByPedidoEstadoAndFechaEmisionBetween(e, inicio, fin).stream())
+                .toList();
+    }
+
     @Override
     @Transactional(readOnly = true)
     public List<GraficaDataDTO> obtenerIngresosAnuales(int anio) {
         LocalDateTime inicio = LocalDateTime.of(anio, 1, 1, 0, 0);
         LocalDateTime fin = LocalDateTime.of(anio, 12, 31, 23, 59, 59);
 
-        List<Venta> ventas = ventaRepository.findByPedidoEstadoAndFechaEmisionBetween(EstadoPedido.PAGADO, inicio, fin);
+        List<Venta> ventas = ventasCobradas(inicio, fin);
 
         Map<Integer, BigDecimal> agrupado = ventas.stream()
                 .collect(Collectors.groupingBy(
